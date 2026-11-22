@@ -5,7 +5,7 @@ charging time is recovered from charged energy / power. For display only,
 charging within rest is placed at the end of the rest (placement is not unique).
 """
 import json
-from collections import defaultdict
+from shutil import copyfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -14,97 +14,34 @@ from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
 
-from analysis.conditions.data import ROOT, BASE, CLASSES, NAMES, sha
+from analysis.conditions.data import CLASSES, NAMES, sha
 from analysis.conditions.plot_helpers import COLORS, INK
+from analysis.common.schedules import DETAILS, load_details, durations as schedule_durations, reconstruct_charges as schedule_charges
 
-DETAILS = ROOT / "output/runs/details.jsonl"
 TOL = 1e-6
 CONTEXTS = ["break", "rest", "outside"]
 CONTEXT_LABELS = ["During breaks", "During daily rests", "Outside breaks/rests"]
 CONTEXT_COLORS = [COLORS[1], COLORS[2], COLORS[0]]
-EXAMPLES = [
-    ("short_cl2_cu4_Balanced", "rest_overlap", "Charging within daily rests"),
-    ("short_cl1_cu4", "early_charge", "Charging outside breaks and rests"),
-    ("med_cl3_cu13_Balanced", "extra_breaks", "Charging within additional breaks"),
-]
 
 
 def selected_records(base):
     wanted = set(base.model_run_id) | set(base.diesel_model_run_id)
-    records = {}
-    with DETAILS.open(encoding="utf-8") as stream:
-        for line in stream:
-            record = json.loads(line)
-            if record["model_run_id"] in wanted:
-                assert not record["result_conflict"]
-                records[record["model_run_id"]] = record
+    records = {key: record for key, record in load_details().items() if key in wanted}
     assert set(records) == wanted and len(records) == 86
     return records
 
 
 def selected_result(record):
-    return next(o["result"] for o in record["observations"]
-                if o["observation_id"] == record["selected_observation_id"])
+    return record["result"]
 
 
 def durations(result):
-    totals = defaultdict(float)
-    for event in result["activity_timeline"]:
-        kind = "service" if event["type"].startswith("service@") else event["type"]
-        assert kind in {"drive", "service", "charge", "break", "rest"}, kind
-        totals[kind] += event["duration_minutes"]
-    assert abs(sum(totals.values()) - result["total_route_time_hours"] * 60) < TOL
-    return totals
+    return schedule_durations(result)
 
 
 def reconstruct_charges(result, instance_id):
     """Validate chronological energy balance and locate physical charging bars."""
-    soc = float(BASE[0])
-    charges = []
-    interruptions = []
-    for index, event in enumerate(result["activity_timeline"]):
-        assert abs((event["end_time"] - event["start_time"]) * 60 - event["duration_minutes"]) < TOL
-        if event["type"] == "drive":
-            soc -= event["distance_km"] * BASE[3]
-            assert soc >= -TOL
-        if event["type"] in {"break", "rest"}:
-            interruptions.append(event)
-        if event["type"] != "charge":
-            continue
-        assert abs(soc - event["arrival_soc_min_kWh"]) < TOL
-        energy = event["energy_charged_min_kWh"]
-        physical_minutes = energy / event["power_kW"] * 60
-        extra = event["extra_charge_time_min_minutes"]
-        assert energy > TOL
-        assert abs(extra - event["duration_minutes"]) < TOL
-        assert abs(event["start_time"] - event["arrival_time_min_hours"]) < TOL
-        context = event["sync_window_type"] or "outside"
-        assert context in CONTEXTS
-        if context == "outside":
-            assert event["sync_type"] == "unsync"
-            assert abs(physical_minutes - extra) < TOL
-            start, end = event["start_time"], event["end_time"]
-        else:
-            # Current base records require no extra charging at synchronized stops.
-            assert abs(extra) < TOL
-            stop = interruptions[-1]
-            assert stop["type"] == context
-            assert abs(stop["end_time"] - event["start_time"]) < TOL
-            assert physical_minutes <= stop["duration_minutes"] + TOL
-            end = event["start_time"]
-            start = end - physical_minutes / 60
-            assert start >= stop["start_time"] - TOL
-        soc += energy
-        assert abs(soc - event["departure_soc_min_kWh"]) < TOL
-        assert -TOL <= soc <= BASE[0] + TOL
-        charges.append(dict(instance_id=instance_id, route_class=instance_id.split("_")[0],
-                            event_index=index, context=context, station=event["cs_node"],
-                            energy_kwh=energy, physical_minutes=physical_minutes,
-                            outside_minutes=extra, display_start_hours=start, display_end_hours=end,
-                            arrival_soc_kwh=event["arrival_soc_min_kWh"], departure_soc_kwh=soc,
-                            arrival_to_break_minutes=event["arrival_time_to_break_minutes"],
-                            arrival_to_rest_minutes=event["arrival_time_to_rest_minutes"]))
-    return charges
+    return schedule_charges(result, instance_id)
 
 
 def analyze(base):
@@ -122,11 +59,6 @@ def analyze(base):
         extra_breaks = ev["number_of_breaks"] - diesel["number_of_breaks"]
         assert abs(45 * extra_breaks - delta["break"]) < TOL
         assert abs(delta["charge"] - ev["total_idle_charging_time_minutes"]) < TOL
-        # Equivalent saved observations must not silently change the explanation.
-        for o in er["observations"]:
-            other = durations(o["result"])
-            for kind in e:
-                assert abs(other[kind] - e[kind]) < TOL
         category = ("no penalty" if row.gap_minutes < TOL else
                     "charging only" if delta["break"] < TOL else
                     "extra breaks only" if delta["charge"] < TOL else "both")
@@ -137,11 +69,11 @@ def analyze(base):
                          ev_breaks=ev["number_of_breaks"], diesel_breaks=diesel["number_of_breaks"],
                          ev_rests=ev["number_of_rests"], diesel_rests=diesel["number_of_rests"],
                          category=category))
-        events.extend(reconstruct_charges(ev, row.instance_id))
+        events.extend(er["validated_charges"])
         provenance.append(dict(instance_id=row.instance_id, electric_run=row.model_run_id,
                                diesel_run=row.diesel_model_run_id,
-                               electric_observation=er["selected_observation_id"],
-                               diesel_observation=dr["selected_observation_id"]))
+                               electric_summary_row=er["summary_row_index"],
+                               diesel_summary_row=dr["summary_row_index"]))
     return pd.DataFrame(rows), pd.DataFrame(events), records, provenance
 
 
@@ -151,11 +83,14 @@ def charging_summary(events):
         group = events if route == "all" else events[events.route_class.eq(route)]
         for context in CONTEXTS:
             part = group[group.context.eq(context)]
+            minutes = group.outside_minutes.sum() if context == "outside" else part.overlap_minutes.sum()
+            energy = ((group.outside_minutes * group.power_kw / 60).sum() if context == "outside"
+                      else (part.overlap_minutes * part.power_kw / 60).sum())
             rows.append(dict(route_class=route, context=context, instances=group.instance_id.nunique(),
-                             stops=len(part), total_stops=len(group), energy_kwh=part.energy_kwh.sum(),
-                             physical_minutes=part.physical_minutes.sum(),
+                             stops=len(part), total_stops=len(group), energy_kwh=energy,
+                             physical_minutes=minutes,
                              stop_share_pct=100 * len(part) / len(group),
-                             energy_share_pct=100 * part.energy_kwh.sum() / group.energy_kwh.sum()))
+                             energy_share_pct=100 * energy / group.energy_kwh.sum()))
     return pd.DataFrame(rows)
 
 
@@ -174,7 +109,7 @@ def penalty_summary(data):
 
 
 def write_penalty_table(summary, folder):
-    lines = [r"\begin{table}[tbp]", r"    \centering", r"    \begin{threeparttable}",
+    lines = [r"\begin{table}[htbp]", r"    \centering",
              r"    \caption{Base-case sources of additional route time relative to diesel, by route class.}",
              r"    \label{tab:penalty_summary}", r"    \small", r"    \setlength{\tabcolsep}{4pt}",
              r"    \begin{tabular}{@{}lrrrrrr@{}}", r"    \toprule",
@@ -190,10 +125,10 @@ def write_penalty_table(summary, folder):
             cells = [r"\textbf{" + c + "}" for c in cells]
         lines.append("    " + " & ".join(cells) + r" \\")
     lines += [r"    \bottomrule", r"    \end{tabular}",
-              r"    \begin{tablenotes}[flushleft]\footnotesize",
-              r"    \item Charging denotes time spent charging outside breaks and daily rests; Breaks denotes additional break time relative to diesel. Their sum equals the total penalty. Driving, customer-service, and daily-rest durations are identical within each electric--diesel pair.",
-              r"    \item Means include every instance in the indicated class, including zero penalties. The overall row weights all 43 instances equally. Extra breaks counts instances with at least one additional break, including those that also incur uncovered charging time.",
-              r"    \end{tablenotes}", r"    \end{threeparttable}", r"\end{table}", ""]
+              r"    \par\smallskip", r"    \begin{minipage}{\linewidth}\footnotesize",
+              r"    Charging denotes time spent charging outside breaks and daily rests; Breaks denotes additional break time relative to diesel. Their sum equals the total penalty. Driving, customer-service, and daily-rest durations are identical within each pair.",
+              r"    Means include zero penalties and weight instances equally. Extra breaks counts instances with at least one additional break, including those that also incur uncovered charging time.",
+              r"    \end{minipage}", r"\end{table}", ""]
     (folder / "penalty_summary.tex").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -205,6 +140,7 @@ def save(fig, folder, name):
 
 def plot_penalties(data, folder):
     fig, axes = plt.subplots(1, 3, figsize=(10.7, 5.8))
+    maximum = 45 * np.ceil(data.penalty_minutes.max() * 1.07 / 45)
     for ax, route in zip(axes, CLASSES):
         group = data[data.route_class.eq(route)].sort_values(["penalty_minutes", "instance_id"])
         y = np.arange(len(group))
@@ -216,9 +152,9 @@ def plot_penalties(data, folder):
         ax.set_yticks(y, group.label, fontsize=8.5)
         ax.invert_yaxis()
         ax.set_ylim(14.8, -.8)
-        ax.set_xlim(0, 192)
-        ax.set_xticks([0, 45, 90, 135, 180])
-        ax.set_xlabel(f"{NAMES[route]} (n = {len(group)})", labelpad=10)
+        ax.set_xlim(0, maximum)
+        ax.set_xticks(np.linspace(0, maximum, 5))
+        ax.set_xlabel(NAMES[route], labelpad=10)
         ax.spines[["top", "right", "left"]].set_visible(False)
         ax.tick_params(axis="y", length=0, pad=7)
         ax.grid(axis="x", color="#DEE4E7", linewidth=.6)
@@ -229,36 +165,36 @@ def plot_penalties(data, folder):
                                label="No penalty", markersize=5)],
                loc="upper center", ncol=3, frameon=False, fontsize=9.5, bbox_to_anchor=(.53, .995))
     fig.text(.52, .025, "Additional route time relative to diesel (minutes)", ha="center")
-    fig.subplots_adjust(left=.09, right=.99, top=.90, bottom=.16, wspace=.52)
+    fig.subplots_adjust(left=.09, right=.98, top=.90, bottom=.16, wspace=.52)
     save(fig, folder, "penalty_parts")
 
 
 def plot_split(stats, folder):
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.65))
-    routes = [*CLASSES, "all"]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 2.85))
+    routes = CLASSES
     for ax, field, xlabel in zip(axes, ["energy_share_pct", "stop_share_pct"],
                                  ["Share of charged energy (%)", "Share of charging stops (%)"]):
-        left = np.zeros(4)
+        left = np.zeros(len(routes))
         for context, color in zip(CONTEXTS, CONTEXT_COLORS):
             part = stats[stats.context.eq(context)].set_index("route_class").loc[routes]
             values = part[field].to_numpy()
-            ax.barh(np.arange(4), values, left=left, color=color, height=.57)
+            ax.barh(np.arange(len(routes)), values, left=left, color=color, height=.57)
             for y, (start, value) in enumerate(zip(left, values)):
                 small = value < 9
                 ax.text(101 if small else start + value / 2, y, f"{value:.1f}",
                         ha="left" if small else "center", va="center", fontsize=9,
                         color=INK if small else "white")
             left += values
-        ax.set_yticks(range(4), [f"{'All' if r == 'all' else NAMES[r]} (n = {int(stats[stats.route_class.eq(r)].instances.iloc[0])})" for r in routes])
+        ax.set_yticks(range(len(routes)), [NAMES[r] for r in routes])
         ax.set_xlim(0, 114)
         ax.set_xticks([0, 25, 50, 75, 100])
-        ax.set_ylim(3.6, -.6)
+        ax.set_ylim(len(routes) - .4, -.55)
         ax.set_xlabel(xlabel)
         ax.spines[["top", "right", "left"]].set_visible(False)
         ax.tick_params(axis="y", length=0)
     fig.legend(handles=[Patch(color=c, label=l) for c, l in zip(CONTEXT_COLORS, CONTEXT_LABELS)],
                loc="upper center", ncol=3, frameon=False, fontsize=9.5, bbox_to_anchor=(.54, .995))
-    fig.subplots_adjust(left=.15, right=.98, top=.80, bottom=.18, wspace=.58)
+    fig.subplots_adjust(left=.09, right=.98, top=.86, bottom=.22, wspace=.42)
     save(fig, folder, "charge_split")
 
 
@@ -275,7 +211,7 @@ def timeline_legend(fig, loc="lower center", anchor=(.54, .01)):
     fig.legend(handles=handles, loc=loc, bbox_to_anchor=anchor, ncol=5, frameon=False, fontsize=9)
 
 
-def draw_timeline(ax, name, base, data, events, records):
+def draw_timeline(ax, name, base, data, events, records, xmax):
     pair = base[base.instance_id.eq(name)].iloc[0]
     for y, key in [(.58, pair.diesel_model_run_id), (0, pair.model_run_id)]:
         result = selected_result(records[key])
@@ -295,8 +231,8 @@ def draw_timeline(ax, name, base, data, events, records):
         ax.text(result["total_route_time_hours"] + .35, y, f"{result['total_route_time_hours']:.2f} h",
                 va="center", fontsize=8.5)
     ax.set_yticks([.58, 0], ["Diesel", "Electric"], fontsize=10)
-    ax.set_xlim(0, 61)
-    ax.set_xticks(range(0, 61, 10))
+    ax.set_xlim(0, xmax)
+    ax.set_xticks(np.arange(0, xmax + .1, 10 if xmax <= 80 else 20))
     ax.set_ylim(-.30, .88)
     ax.set_xlabel("Elapsed route time (hours)")
     ax.spines[["top", "right", "left"]].set_visible(False)
@@ -305,60 +241,72 @@ def draw_timeline(ax, name, base, data, events, records):
     ax.set_axisbelow(True)
 
 
-def plot_timelines(base, data, events, records, folder, preview):
-    for name, key, _ in EXAMPLES:
+def select_examples(base, data, events):
+    """Select examples that actually exhibit the stated mechanism in this export."""
+    ranked = data.merge(base[["instance_id", "makespan_hours"]], on="instance_id").sort_values(["makespan_hours", "instance_id"])
+    rest_ids = set(events.loc[events.context.eq("rest"), "instance_id"])
+    zero = ranked[ranked.penalty_minutes.lt(TOL) & ranked.instance_id.isin(rest_ids)]
+    outside = ranked[ranked.outside_minutes.gt(TOL)]
+    breaks = ranked[ranked.outside_minutes.abs().lt(TOL) & ranked.extra_break_minutes.gt(TOL)]
+    assert not zero.empty and not outside.empty and not breaks.empty
+    rest = "short_cl2_cu4_Balanced" if "short_cl2_cu4_Balanced" in set(zero.instance_id) else zero.instance_id.iloc[0]
+    return [(rest, "rest_overlap", "Charging within daily rests"),
+            (outside.instance_id.iloc[0], "early_charge", "Charging outside breaks and rests"),
+            (breaks.instance_id.iloc[0], "extra_breaks", "Charging within additional breaks")]
+
+
+def plot_timelines(base, data, events, records, folder, preview, examples):
+    selected = base[base.instance_id.isin([name for name, _, _ in examples])]
+    xmax = 10 * np.ceil((max(selected.makespan_hours.max(), selected.diesel_hours.max()) + 5) / 10)
+    for name, key, _ in examples:
         fig, ax = plt.subplots(figsize=(9.6, 2.1))
-        draw_timeline(ax, name, base, data, events, records)
-        fig.subplots_adjust(left=.08, right=.995, bottom=.40, top=.96)
+        draw_timeline(ax, name, base, data, events, records, xmax)
+        fig.subplots_adjust(left=.08, right=.98, bottom=.40, top=.96)
         timeline_legend(fig)
         save(fig, folder, key)
-    fig, axes = plt.subplots(3, 1, figsize=(9.6, 5.9))
-    for i, (ax, (name, _, description)) in enumerate(zip(axes, EXAMPLES)):
-        draw_timeline(ax, name, base, data, events, records)
-        ax.text(0, 1.18, f"({chr(97+i)}) {description}  |  {name}", transform=ax.transAxes, fontsize=10)
-    fig.subplots_adjust(left=.08, right=.995, bottom=.15, top=.93, hspace=1.00)
-    timeline_legend(fig, anchor=(.54, .015))
-    fig.savefig(preview / "operations.png", dpi=180, facecolor="white")
-    plt.close(fig)
+    fig, axes = plt.subplots(3, 1, sharex=True, figsize=(9.6, 3.9))
+    for i, (ax, (name, _, description)) in enumerate(zip(axes, examples)):
+        draw_timeline(ax, name, base, data, events, records, xmax)
+        ax.set_title(f"{description} ({name})", loc="left", fontsize=10, pad=4)
+        if i < len(axes) - 1:
+            ax.set_xlabel("")
+            ax.spines["bottom"].set_visible(False)
+            ax.tick_params(axis="x", bottom=False, labelbottom=False)
+    fig.subplots_adjust(left=.08, right=.98, bottom=.24, top=.92, hspace=.45)
+    timeline_legend(fig, anchor=(.54, .005))
+    save(fig, folder, "operations")
+    for extension in ["pdf", "png"]:
+        copyfile(folder / f"operations.{extension}", preview / f"operations.{extension}")
 
 
-def write_latex(folder, base_caption):
+def write_latex(folder, examples):
     for key, caption in [
-        ("penalty_parts", "Decomposition of additional route time relative to diesel for all 43 instances. "
+        ("penalty_parts", "Base-case decomposition of additional route time relative to diesel. "
          "Bars separate charging outside breaks/rests from additional break time. Open circles mark zero penalty. "
          "Driving, service, and daily-rest durations are unchanged within each pair. "
-         "Instance labels omit the route class; B and U denote Balanced and Unbalanced. " + base_caption),
-        ("charge_split", "Charging during breaks, during daily rests, and outside either, by route class and overall. "
-         "The left panel pools charged energy; the right pools charging-stop counts. "
-         "Sample sizes refer to instances. Constant charging power means energy shares also equal physical charging-time shares. "
-         "Shares describe the saved minimum-time paths and are not averages of instance-level percentages. " + base_caption),
+         "Instance labels omit the route class; B and U denote Balanced and Unbalanced."),
+        ("charge_split", "Base-case charging during breaks, during daily rests, and outside either, by route class. "
+         "The left panel allocates energy to actual overlap and uncovered charging time; the right classifies stops by their concurrent interruption. "
+         "A charging stop extending beyond a break is counted with break-synchronized stops, but its excess energy is allocated outside interruptions. "
+         "Constant charging power means energy shares also equal physical charging-time shares. "
+         "Shares describe the saved minimum-time paths and are not averages of instance-level percentages."),
     ]:
         (folder / f"{key}.tex").write_text("\n".join([
-            r"\begin{figure}[tbp]", r"    \centering",
+            r"\begin{figure}[htbp]", r"    \centering",
             f"    \\includegraphics[width=\\linewidth]{{figures/conditions/{key}.pdf}}",
             f"    \\caption{{{caption}}}", f"    \\label{{fig:{key}}}", r"\end{figure}", ""]), encoding="utf-8")
-    lines = [r"\begin{figure}[tbp]", r"    \centering"]
-    for name, key, label in EXAMPLES:
-        lines += [r"    \begin{subfigure}{\linewidth}", r"        \centering",
-                  f"        \\includegraphics[width=\\linewidth,trim=0 20bp 0 0,clip]{{figures/conditions/{key}.pdf}}",
-                  "        \\caption{" + label + " (\\texttt{" + name.replace("_", r"\_") + "}).}",
-                  f"        \\label{{fig:{key}}}", r"    \end{subfigure}", r"    \medskip"]
-    # The 2.1-inch-high panel PDFs carry their legend in the bottom 20bp.
-    # Hide that band in each panel and include it once outside the subfigures.
-    lines += [r"    % One shared legend below all three schedule panels.",
-              r"    \includegraphics[width=\linewidth,trim=0 8bp 0 131.2bp,clip]{figures/conditions/extra_breaks.pdf}\par",
-              r"    \smallskip",
-              "    \\caption{Three illustrative electric--diesel schedule pairs. " + base_caption +
-              " Dark teal regions with diagonal hatching show physical charging time reconstructed from charged energy and power. "
-              "These regions cover most of the activity-bar height while retaining the actual charging duration on the time axis. "
-              "Charging during daily rest is placed at the end of that rest for display; its exact position within the rest is not unique. "
-              "All panels use the same time scale. The plots follow the recorded minimum-time paths; interval maxima are not combined with them. "
-              "Examples illustrate observed mechanisms and are not representative frequency estimates.}",
-              r"    \label{fig:operations}", r"\end{figure}", ""]
+    names = ", ".join(r"\texttt{" + name.replace("_", r"\_") + "}" for name, _, _ in examples)
+    lines = [r"\begin{figure}[htbp]", r"    \centering",
+             r"    \includegraphics[width=\linewidth]{figures/conditions/operations.pdf}",
+             r"    \caption{Illustrative base-case electric--diesel schedules for " + names +
+             ", from top to bottom. Hatched teal bars show physical charging time reconstructed from energy and power. "
+             "Charging within a daily rest is right-aligned for display; its exact position is not unique. "
+             "The examples follow recorded minimum-time paths and illustrate mechanisms rather than their frequency.}",
+             r"    \label{fig:operations}", r"\end{figure}", ""]
     (folder / "operations.tex").write_text("\n".join(lines), encoding="utf-8")
 
 
-def generate(base, out, base_caption):
+def generate(base, out):
     data, events, records, provenance = analyze(base)
     stats = charging_summary(events)
     summary = penalty_summary(data)
@@ -369,17 +317,18 @@ def generate(base, out, base_caption):
     write_penalty_table(summary, out / "tables")
     plot_penalties(data, out / "figures")
     plot_split(stats, out / "figures")
-    plot_timelines(base, data, events, records, out / "figures", out / "previews")
-    write_latex(out / "latex", base_caption)
+    examples = select_examples(base, data, events)
+    plot_timelines(base, data, events, records, out / "figures", out / "previews", examples)
+    write_latex(out / "latex", examples)
     audit = dict(details_sha256=sha(DETAILS), code_sha256=sha(Path(__file__)), base_n=len(data),
                  charging_stops=len(events), physical_charging_minutes=events.physical_minutes.sum(),
                  penalty_minutes=data.penalty_minutes.sum(), outside_minutes=data.outside_minutes.sum(),
                  extra_break_minutes=data.extra_break_minutes.sum(),
-                 categories=data.category.value_counts().to_dict(), provenance=provenance,
+                 categories=data.category.value_counts().to_dict(), provenance=provenance, examples=examples,
                  checks=["Paired duration decomposition reconciles for all 43 instances.",
                          "Chronological battery balance and stop energy reconcile on minimum-time paths.",
-                         "Charging overlays lie within the stated break/rest or additional-time window.",
-                         "Repeated saved electric observations agree on time components."],
+                         "Charging overlays lie within the stated break/rest plus additional-time window.",
+                         "Every detail record matches its summary row and source job."],
                  conventions=["Pooled energy and stop shares, not equal-weight instance shares.",
                               "Rest charging right-aligned for display; within-rest timing is not uniquely observed.",
                               "Diesel proxy charge actions omitted from timeline.",

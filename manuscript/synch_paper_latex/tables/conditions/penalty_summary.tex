@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+    \centering
+    \caption{Base-case sources of additional route time relative to diesel, by route class.}
+    \label{tab:penalty_summary}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Route class & $n$ & \multicolumn{2}{c}{Instances with} & \multicolumn{3}{c}{Mean additional time (min)} \\
+    \cmidrule(lr){3-4}\cmidrule(l){5-7}
+     & & No penalty & Extra breaks & Charging & Breaks & Total \\
+    \midrule
+    Short & 13 & 8 & 5 & 0.0 & 24.2 & 24.2 \\
+    Medium & 15 & 3 & 12 & 5.4 & 45.0 & 50.4 \\
+    Long & 15 & 0 & 15 & 1.0 & 144.0 & 145.0 \\
+    \midrule
+    \textbf{All instances} & \textbf{43} & \textbf{11} & \textbf{32} & \textbf{2.2} & \textbf{73.3} & \textbf{75.5} \\
+    \bottomrule
+    \end{tabular}
+    \par\smallskip
+    \begin{minipage}{\linewidth}\footnotesize
+    Charging denotes time spent charging outside breaks and daily rests; Breaks denotes additional break time relative to diesel. Their sum equals the total penalty. Driving, customer-service, and daily-rest durations are identical within each pair.
+    Means include zero penalties and weight instances equally. Extra breaks counts instances with at least one additional break, including those that also incur uncovered charging time.
+    \end{minipage}
+\end{table}

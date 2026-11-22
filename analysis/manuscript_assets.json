@@ -1,0 +1,238 @@
+{
+  "figures/conditions/time_penalty.pdf": {
+    "source": "analysis\\conditions\\figures\\time_penalty.pdf",
+    "sha256": "b4f74e804aa3e705a0da5bfff6a2f4953cb69f601b473eb7c9b981a8f1999a22"
+  },
+  "figures/conditions/time_penalty.png": {
+    "source": "analysis\\conditions\\figures\\time_penalty.png",
+    "sha256": "45ff6749daf635c16727363707bee61e47e2efdc39063b7b9b5682c1583a5930"
+  },
+  "figures/conditions/extra_time.pdf": {
+    "source": "analysis\\conditions\\figures\\extra_time.pdf",
+    "sha256": "df31914eefb75705418b158453f9ae87cba8d0d4b269d3a801a1c6468a0b3604"
+  },
+  "figures/conditions/extra_time.png": {
+    "source": "analysis\\conditions\\figures\\extra_time.png",
+    "sha256": "8dcc8811fc161e132bd505035330d7229d56ba0e753c780b6a812a492ce0fa8f"
+  },
+  "figures/conditions/battery.pdf": {
+    "source": "analysis\\conditions\\figures\\battery.pdf",
+    "sha256": "861b04ea2410b2c40dcf96745c55384c0ef36f10dc0b7ab6fca8c57897e76a6c"
+  },
+  "figures/conditions/battery.png": {
+    "source": "analysis\\conditions\\figures\\battery.png",
+    "sha256": "20b88744a371b7623c467223ce790fa73a91954ebbedcb6eb4bcea6fa148c9a0"
+  },
+  "figures/conditions/power.pdf": {
+    "source": "analysis\\conditions\\figures\\power.pdf",
+    "sha256": "052e3d5ba9ba54c89b89c0d3e2b8f2412acf10b1a48dc2604b45bf0025c6ab27"
+  },
+  "figures/conditions/power.png": {
+    "source": "analysis\\conditions\\figures\\power.png",
+    "sha256": "204ce15ac37831dc7675651c407e248e515cc45c800f822f6af15649c5d3fb0c"
+  },
+  "figures/conditions/spacing.pdf": {
+    "source": "analysis\\conditions\\figures\\spacing.pdf",
+    "sha256": "68b19a81aac9f9675bb54e8c8d37bc4cdb0a52a6ec06ec4ce1e024cfc1efeb03"
+  },
+  "figures/conditions/spacing.png": {
+    "source": "analysis\\conditions\\figures\\spacing.png",
+    "sha256": "cde4b35a5986f28329ee05908aa24f16d3f0445e36b644225a4717ed72f989f4"
+  },
+  "figures/conditions/consumption.pdf": {
+    "source": "analysis\\conditions\\figures\\consumption.pdf",
+    "sha256": "547c3c38ab3c1921c7545a500240326d4c7ebe3a50fa8001f5c42a5e3a8c5cb2"
+  },
+  "figures/conditions/consumption.png": {
+    "source": "analysis\\conditions\\figures\\consumption.png",
+    "sha256": "8cfcfccaa2ca3131be04440297fd93ffd4a359051f61acb9daf8cf33597b4522"
+  },
+  "figures/conditions/penalty_parts.pdf": {
+    "source": "analysis\\conditions\\figures\\penalty_parts.pdf",
+    "sha256": "e324b4e6863f078ec6a9e077acd6a7870cc86d63a19eec39b96a00ffde260a73"
+  },
+  "figures/conditions/penalty_parts.png": {
+    "source": "analysis\\conditions\\figures\\penalty_parts.png",
+    "sha256": "a6b06e5f8553beb5b530313b0aa03b0d7bc413796710552e2a4f8aa795d61453"
+  },
+  "figures/conditions/charge_split.pdf": {
+    "source": "analysis\\conditions\\figures\\charge_split.pdf",
+    "sha256": "baf693e5b1692299aa92e43ef2ab689a29ae21bf4550fa27b47de6de5c4c3a4f"
+  },
+  "figures/conditions/charge_split.png": {
+    "source": "analysis\\conditions\\figures\\charge_split.png",
+    "sha256": "153a001a9405adf1c23d79bd24fca24611357d9e8769cdc8951e7afb70ffa487"
+  },
+  "figures/conditions/rest_overlap.pdf": {
+    "source": "analysis\\conditions\\figures\\rest_overlap.pdf",
+    "sha256": "6cc8a47ed4211426c2372acb776ba1ab609913669ebd79e0943f0ab58d6f0672"
+  },
+  "figures/conditions/rest_overlap.png": {
+    "source": "analysis\\conditions\\figures\\rest_overlap.png",
+    "sha256": "f4c68c267e464abde1b25f0dbcdde546ec31aea6eab89edb065f84a840b7952d"
+  },
+  "figures/conditions/early_charge.pdf": {
+    "source": "analysis\\conditions\\figures\\early_charge.pdf",
+    "sha256": "7395b28558d9d25a8b60f9bea1756283c1eac77969e1deb744ba36b89a1292ca"
+  },
+  "figures/conditions/early_charge.png": {
+    "source": "analysis\\conditions\\figures\\early_charge.png",
+    "sha256": "17dae0a6f4df10b00e5d0970b7c4f915032ebf2abc66c5f69e362ccce9b8dcff"
+  },
+  "figures/conditions/extra_breaks.pdf": {
+    "source": "analysis\\conditions\\figures\\extra_breaks.pdf",
+    "sha256": "652e2318e8d4eb7657ea0160ae95ce5b28406e4675f745574c2da59c6820b486"
+  },
+  "figures/conditions/extra_breaks.png": {
+    "source": "analysis\\conditions\\figures\\extra_breaks.png",
+    "sha256": "9b789c89df08567c34c3cb91083904efcf408e7c1acc06e171584b93776c2d26"
+  },
+  "figures/conditions/operations.pdf": {
+    "source": "analysis\\conditions\\figures\\operations.pdf",
+    "sha256": "a98cd03e385b87b2591b9f01e6cdc064739b04d8014f857c7de575010bec18b1"
+  },
+  "figures/conditions/operations.png": {
+    "source": "analysis\\conditions\\figures\\operations.png",
+    "sha256": "022b93903dea02e15ef22c443ac57cfb05efa6bed8af7495b5a2d7785ca278fb"
+  },
+  "figures/conditions/overnight_charging.pdf": {
+    "source": "analysis\\conditions\\figures\\overnight_charging.pdf",
+    "sha256": "8e8286b0f931e4f760f44526534b7e1704c627f508e0cadfef15b14f7c838b85"
+  },
+  "figures/conditions/overnight_charging.png": {
+    "source": "analysis\\conditions\\figures\\overnight_charging.png",
+    "sha256": "6e697b06aa8feb5c61bba8944bdeb5fef3d26bdb57bb29baeb8944f460d29883"
+  },
+  "results/base_comparison.tex": {
+    "source": "analysis\\conditions\\latex\\base_comparison.tex",
+    "sha256": "3a7bb27bdde3e485ff93b521ab5150b23e21782184b91f3321250c1214d0de59"
+  },
+  "results/sensitivities.tex": {
+    "source": "analysis\\conditions\\latex\\sensitivities.tex",
+    "sha256": "44cf1c991b4a688ff43b920cfad8654ed2b613862dcaec31fe3df0d0344aed9b"
+  },
+  "results/penalty_parts.tex": {
+    "source": "analysis\\conditions\\latex\\penalty_parts.tex",
+    "sha256": "283d7f64ae39a2bb4a0c8ec94af78f25a56cac574b343d56821da6ea3b8f5b08"
+  },
+  "results/charge_split.tex": {
+    "source": "analysis\\conditions\\latex\\charge_split.tex",
+    "sha256": "5bb030286c535731e93745621dda6f6d45f8fb273009c361fa68371634b9e635"
+  },
+  "results/operations.tex": {
+    "source": "analysis\\conditions\\latex\\operations.tex",
+    "sha256": "af511011124eb06294afd43c16ddfe968471af8755cba3268eb3a75bac2e0e41"
+  },
+  "results/overnight_charging.tex": {
+    "source": "analysis\\conditions\\latex\\overnight_charging.tex",
+    "sha256": "8d588452e9ef84dabc532ed10ca59b7e7bf2f1b8d33f726f4b753894b89f4c8a"
+  },
+  "tables/conditions/base_case.tex": {
+    "source": "analysis\\conditions\\tables\\base_case.tex",
+    "sha256": "8d1ab91f965212102e77c93e01047ae3bc5758715d96443ac19209a35997103f"
+  },
+  "tables/conditions/penalty_summary.tex": {
+    "source": "analysis\\conditions\\tables\\penalty_summary.tex",
+    "sha256": "4a143ab3a59934ba6dd55ceefc5ad96c75d3446c600589bb2176939713af1635"
+  },
+  "tables/conditions/overnight_summary.tex": {
+    "source": "analysis\\conditions\\tables\\overnight_summary.tex",
+    "sha256": "8525fb5392254412b0594940d1f65321b690e266e9227d8880b3436b0357f6a3"
+  },
+  "results/charging_comparison.tex": {
+    "source": "analysis\\charging_policy\\charging_comparison.tex",
+    "sha256": "b55fa272cc8036559605dd10e156bc8ab8bedf28a66cd374f5523a16748c60ff"
+  },
+  "figures/charging_policy/paired_route_time.pdf": {
+    "source": "analysis\\charging_policy\\figures\\paired_route_time.pdf",
+    "sha256": "371a69221cb0d478adb51ee3ce9252fd9fe11cc53223debcd15c17868b3d11c7"
+  },
+  "figures/charging_policy/paired_route_time.png": {
+    "source": "analysis\\charging_policy\\figures\\paired_route_time.png",
+    "sha256": "8333922dd52ed8b9708371f89b40092298a4354f1062d2f17216a005f9cec58f"
+  },
+  "figures/charging_policy/paired_route_relative.pdf": {
+    "source": "analysis\\charging_policy\\figures\\paired_route_relative.pdf",
+    "sha256": "c12683b7d83bf5877d9d95ff80c33cc01fcea3a74abedd67d9bf7235613b2fd5"
+  },
+  "figures/charging_policy/paired_route_relative.png": {
+    "source": "analysis\\charging_policy\\figures\\paired_route_relative.png",
+    "sha256": "5e63c355e270d0da75f06e9d10beb2358b91aa9ec25e4a9742cb021be25e219f"
+  },
+  "figures/charging_policy/paired_route_absolute.pdf": {
+    "source": "analysis\\charging_policy\\figures\\paired_route_absolute.pdf",
+    "sha256": "3d805a9eefad3c96baa60566f778cc3d9c5e083901e4b631b30db43f080ebc94"
+  },
+  "figures/charging_policy/paired_route_absolute.png": {
+    "source": "analysis\\charging_policy\\figures\\paired_route_absolute.png",
+    "sha256": "fc9f278f3233332151d893f1e2d24c20c2af75e055f228f2220428ce373e219d"
+  },
+  "figures/charging_policy/battery_profiles.pdf": {
+    "source": "analysis\\charging_policy\\figures\\battery_profiles.pdf",
+    "sha256": "6a15dd2bea584573293490734582dd290466ce0fcadff730a1854efaa2180076"
+  },
+  "figures/charging_policy/battery_profiles.png": {
+    "source": "analysis\\charging_policy\\figures\\battery_profiles.png",
+    "sha256": "2021e4766604da4bafc360c483a8689eb813861d2a77249b26c3f17fba11ad79"
+  },
+  "figures/charging_policy/time_breakdown.pdf": {
+    "source": "analysis\\charging_policy\\figures\\time_breakdown.pdf",
+    "sha256": "53ac6c7d4b0bcfcb8dd719494199d7307770648b8a03382f87b8af60e0292ff4"
+  },
+  "figures/charging_policy/time_breakdown.png": {
+    "source": "analysis\\charging_policy\\figures\\time_breakdown.png",
+    "sha256": "b4ade2ca9794aca952265ed79a5927346194e16085bb7645ff69769a673d643d"
+  },
+  "tables/charging_policy/summary.tex": {
+    "source": "analysis\\charging_policy\\tables\\summary.tex",
+    "sha256": "ee01968d3b065cb042368c1909631c1c52dd2ba86920793fcfc24a768618d84d"
+  },
+  "results/simple_rules.tex": {
+    "source": "analysis\\simple_rules\\simple_rules.tex",
+    "sha256": "addcd84d18f1b4fef92cb920f448d0a31801577de488fee8744026aff4baa5da"
+  },
+  "figures/simple_rules/full_premium.pdf": {
+    "source": "analysis\\simple_rules\\figures\\full_premium.pdf",
+    "sha256": "32a457a99c5ea696a0d239fe0ddab59b811dfe1f9ab9ef6da857cf3721fa8394"
+  },
+  "figures/simple_rules/full_premium.png": {
+    "source": "analysis\\simple_rules\\figures\\full_premium.png",
+    "sha256": "725606a6a1e80b90685f8380e9d6f9ac94c1c1f7d3c0eec3ae7eb1904de20ba2"
+  },
+  "figures/simple_rules/overlap_premium.pdf": {
+    "source": "analysis\\simple_rules\\figures\\overlap_premium.pdf",
+    "sha256": "bde97549b3539ce8ee77a8107c0afcaf92b6c1c74cef9e6cff51faaba42b16e4"
+  },
+  "figures/simple_rules/overlap_premium.png": {
+    "source": "analysis\\simple_rules\\figures\\overlap_premium.png",
+    "sha256": "179e89839c6f8065daef7571dd7162b0e5ea2902eef028fb96bcd117a4bdbf93"
+  },
+  "figures/simple_rules/sync_horizon.pdf": {
+    "source": "analysis\\simple_rules\\figures\\sync_horizon.pdf",
+    "sha256": "e6bd14e832569bf60eab6a546eee501acb35880d599fc21e7be8ff62a114999b"
+  },
+  "figures/simple_rules/sync_horizon.png": {
+    "source": "analysis\\simple_rules\\figures\\sync_horizon.png",
+    "sha256": "bba8e750c44fb7b59168d18f41a5de788a8f70fc32aa4c6d90ccea82632338fa"
+  },
+  "tables/simple_rules/summary.tex": {
+    "source": "analysis\\simple_rules\\tables\\summary.tex",
+    "sha256": "6b63d8d84a212c873921354a1c2ea2f399185e40c6e20fd30e67b420eb205c8f"
+  },
+  "figures/conditions/base_case.pdf": {
+    "source": "analysis\\conditions\\previews\\base_comparison.pdf",
+    "sha256": "62b211cb9bf0faf75efc0442cba1914940d444fb945daa536495ea7f55f807de"
+  },
+  "figures/conditions/base_case.png": {
+    "source": "analysis\\conditions\\previews\\base_comparison.png",
+    "sha256": "75456c2df39f0ba1b884ed74d81175303fbd3423d26c218b590cc60b2c96ede9"
+  },
+  "figures/conditions/sensitivities.pdf": {
+    "source": "analysis\\conditions\\previews\\sensitivities.pdf",
+    "sha256": "04ac9a650246ac8cd6c58ccc59a63f01ff15588d6ce68ce7eee114379ea5faa9"
+  },
+  "figures/conditions/sensitivities.png": {
+    "source": "analysis\\conditions\\previews\\sensitivities.png",
+    "sha256": "1759f6a33d6bbf1af6d637e1543132b0a5ae461c96a6d1b58297f6aa2c95356b"
+  }
+}

@@ -1,0 +1,501 @@
+{
+  "source": "output\\runs\\results.csv",
+  "source_sha256": "848f32af538db89c01a56f96b9781c589ef9d6402c8e6692d732ab8056a96023",
+  "json_source_sha256": "fdf16cfa1571bce1fa6c750dbd13bce4060aba534d3aa8449c7f8cc642acccd8",
+  "membership_sha256": "ced2fb8502f35a1819c9128067a408631a70238ca661f3626d265ff028316247",
+  "rows": 989,
+  "instances": 43,
+  "csv_json_agree": true,
+  "base_settings": {
+    "battery_kwh": 500.0,
+    "charging_power_kw": 350.0,
+    "station_spacing_km": 60.0,
+    "consumption_kwh_per_km": 1.49
+  },
+  "configurations": [
+    {
+      "paper_cohort": "base_case",
+      "policy_label": "diesel_lb",
+      "battery_kwh": 100000000.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "base_case",
+      "policy_label": "full",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "base_case",
+      "policy_label": "heuristic_full",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 1.0,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "base_case",
+      "policy_label": "heuristic_overlap",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 1.0,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "base_case",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "base_partial_rest_sync_off",
+      "policy_label": "partial_rest_sync_off",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": false,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_0min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 0.0,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_120min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 2.0,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_15min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 0.25,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_30min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 0.5,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_45min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 0.75,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_75min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 1.25,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "heuristic_overlap_tsync_sweep",
+      "policy_label": "heuristic_overlap_tsync_90min",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": 1.5,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 300.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 40.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.12,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 2.08,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 80.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 100.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 500.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 500.0,
+      "charging_power_kw": 1000.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 750.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    },
+    {
+      "paper_cohort": "sensitivity_ofat_partial",
+      "policy_label": "partial",
+      "battery_kwh": 1000.0,
+      "charging_power_kw": 350.0,
+      "station_spacing_km": 60.0,
+      "consumption_kwh_per_km": 1.49,
+      "rest_charge_sync": true,
+      "t_sync_hours": NaN,
+      "records": 43,
+      "instances": 43,
+      "feasible_reported": 43
+    }
+  ],
+  "heuristic_horizons_hours": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    2.0
+  ],
+  "heuristic_horizons_by_policy": {
+    "full": [
+      1.0
+    ],
+    "overlap": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0,
+      1.25,
+      1.5,
+      2.0
+    ]
+  },
+  "overnight_disabled_records": 43,
+  "detail_records": 989,
+  "details_source": "output\\runs\\details.jsonl",
+  "details_sha256": "7ada81658ddee078a08d0636589159fc91a834fa27f39974ba520576b55fbaec",
+  "validated_electric_schedules": 946,
+  "solver_algorithms": {
+    "diesel_lb": [
+      "partial_labeling"
+    ],
+    "full": [
+      "full_from_partial_labeling"
+    ],
+    "heuristic_full": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_0min": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_120min": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_15min": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_30min": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_45min": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_75min": [
+      "driver_heuristic"
+    ],
+    "heuristic_overlap_tsync_90min": [
+      "driver_heuristic"
+    ],
+    "partial": [
+      "partial_labeling"
+    ],
+    "partial_rest_sync_off": [
+      "partial_labeling"
+    ]
+  },
+  "job_status_counts": {
+    "ok": 989
+  },
+  "timeouts_reported": 0,
+  "timeout_status_missing": 387,
+  "pending": [],
+  "optional_backup_data": [
+    "full heuristic: complete cohorts at horizons [0.0, 0.25, 0.5, 0.75, 1.25, 1.5, 2.0] hours"
+  ],
+  "limitations": [
+    "No saved search-completion certificate or input/code hashes.",
+    "Full charging uses full_from_partial_labeling in this export.",
+    "Station-spacing scenarios need not use nested station locations.",
+    "Only one-at-a-time settings; no battery-power interaction grid."
+  ],
+  "generated_figures": [
+    "full_premium",
+    "overlap_premium",
+    "sync_horizon"
+  ],
+  "sweep_policies": [
+    "overlap"
+  ],
+  "sweep_instances": [
+    "short_cl1_cu2",
+    "short_cl1_cu4",
+    "short_cl2_cu3_Balanced",
+    "short_cl2_cu4_Balanced",
+    "short_cl2_cu4_Unbalanced",
+    "short_cl2_cu5_Balanced",
+    "short_cl3_cu10_Balanced",
+    "short_cl3_cu12_Balanced",
+    "short_cl3_cu12_Unbalanced",
+    "short_cl3_cu3_Balanced",
+    "short_cl3_cu4_Balanced",
+    "short_cl3_cu4_Unbalanced",
+    "short_cl3_cu5_Balanced",
+    "med_cl1_cu2",
+    "med_cl1_cu4",
+    "med_cl2_cu2_Balanced",
+    "med_cl2_cu2_Unbalanced",
+    "med_cl2_cu3_Balanced",
+    "med_cl2_cu4_Balanced",
+    "med_cl2_cu4_Unbalanced",
+    "med_cl2_cu5_Balanced",
+    "med_cl3_cu11_Balanced",
+    "med_cl3_cu13_Balanced",
+    "med_cl3_cu13_Unbalanced",
+    "med_cl3_cu3_Balanced",
+    "med_cl3_cu4_Balanced",
+    "med_cl3_cu4_Unbalanced",
+    "med_cl3_cu5_Balanced",
+    "long_cl1_cu2",
+    "long_cl1_cu4",
+    "long_cl2_cu2_Balanced",
+    "long_cl2_cu2_Unbalanced",
+    "long_cl2_cu3_Balanced",
+    "long_cl2_cu4_Balanced",
+    "long_cl2_cu4_Unbalanced",
+    "long_cl2_cu5_Balanced",
+    "long_cl3_cu12_Balanced",
+    "long_cl3_cu12_Unbalanced",
+    "long_cl3_cu14_Balanced",
+    "long_cl3_cu3_Balanced",
+    "long_cl3_cu4_Balanced",
+    "long_cl3_cu4_Unbalanced",
+    "long_cl3_cu5_Balanced"
+  ],
+  "sweep_statistics": "Equal-instance means; empirical interquartile range across instances.",
+  "paired_instances": [
+    "long_cl1_cu2",
+    "long_cl1_cu4",
+    "long_cl2_cu2_Balanced",
+    "long_cl2_cu2_Unbalanced",
+    "long_cl2_cu3_Balanced",
+    "long_cl2_cu4_Balanced",
+    "long_cl2_cu4_Unbalanced",
+    "long_cl2_cu5_Balanced",
+    "long_cl3_cu12_Balanced",
+    "long_cl3_cu12_Unbalanced",
+    "long_cl3_cu14_Balanced",
+    "long_cl3_cu3_Balanced",
+    "long_cl3_cu4_Balanced",
+    "long_cl3_cu4_Unbalanced",
+    "long_cl3_cu5_Balanced",
+    "med_cl1_cu2",
+    "med_cl1_cu4",
+    "med_cl2_cu2_Balanced",
+    "med_cl2_cu2_Unbalanced",
+    "med_cl2_cu3_Balanced",
+    "med_cl2_cu4_Balanced",
+    "med_cl2_cu4_Unbalanced",
+    "med_cl2_cu5_Balanced",
+    "med_cl3_cu11_Balanced",
+    "med_cl3_cu13_Balanced",
+    "med_cl3_cu13_Unbalanced",
+    "med_cl3_cu3_Balanced",
+    "med_cl3_cu4_Balanced",
+    "med_cl3_cu4_Unbalanced",
+    "med_cl3_cu5_Balanced",
+    "short_cl1_cu2",
+    "short_cl1_cu4",
+    "short_cl2_cu3_Balanced",
+    "short_cl2_cu4_Balanced",
+    "short_cl2_cu4_Unbalanced",
+    "short_cl2_cu5_Balanced",
+    "short_cl3_cu10_Balanced",
+    "short_cl3_cu12_Balanced",
+    "short_cl3_cu12_Unbalanced",
+    "short_cl3_cu3_Balanced",
+    "short_cl3_cu4_Balanced",
+    "short_cl3_cu4_Unbalanced",
+    "short_cl3_cu5_Balanced"
+  ]
+}

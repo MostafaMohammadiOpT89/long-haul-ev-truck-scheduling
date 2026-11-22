@@ -545,6 +545,34 @@ def save_paper_overview(folder: Path) -> None:
     plt.close(fig)
 
 
+def save_compact_representatives() -> None:
+    """Three representative routes with left labels and one shared distance axis."""
+    routes = [(name, *load_route(name)) for name in REPRESENTATIVE]
+    longest = max(xs[-1] for _, _, xs in routes)
+    fig, ax = plt.subplots(figsize=(7.8, 2.15))
+    fig.subplots_adjust(left=0.31, right=0.985, top=0.77, bottom=0.24)
+    ax.set(xlim=(-15, longest + 25), ylim=(2.55, -0.55))
+    ax.set_yticks([])
+    ax.set_xlabel("Distance from origin (km)", fontsize=9, labelpad=5)
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
+    ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    ax.tick_params(axis="x", labelsize=8, length=0, pad=4)
+    ax.grid(axis="x", color="#D8DEE0", linewidth=0.45, linestyle=(0, (2, 3)))
+    ax.set_axisbelow(True)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    for row, (name, sequence, xs) in enumerate(routes):
+        draw_overview_row(ax, row, sequence, xs, band_pad=longest * 0.004)
+        ax.text(-0.035, row, name, transform=ax.get_yaxis_transform(),
+                ha="right", va="center", fontsize=8.3)
+    marker_legend(fig, fontsize=8.5, loc="upper center", bbox_to_anchor=(0.52, 0.99))
+    for folder in (OUT_DIR, PAPER_FIGURES):
+        folder.mkdir(parents=True, exist_ok=True)
+        for suffix in ("pdf", "png"):
+            save_figure(fig, folder / f"representative_routes_compact.{suffix}")
+    plt.close(fig)
+
+
 def paper_figures() -> None:
     PAPER_FIGURES.mkdir(parents=True, exist_ok=True)
     mpl.rcParams["pdf.fonttype"] = 42
@@ -556,6 +584,7 @@ def paper_figures() -> None:
         plt.close(fig)
     save_standalone_legend(PAPER_FIGURES)
     save_paper_overview(PAPER_FIGURES)
+    save_compact_representatives()
 
     preview, axes = plt.subplots(len(REPRESENTATIVE), 1, figsize=(9.4, 4.0))
     preview.subplots_adjust(left=0.025, right=0.92, top=0.99, bottom=0.23, hspace=1.20)
@@ -571,8 +600,13 @@ def paper_figures() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--paper", action="store_true", help="regenerate the manuscript route figures")
+    parser.add_argument("--representative-compact", action="store_true", help="export only the compact representative-route figure")
     args = parser.parse_args()
     setup_pub_style()
+    if args.representative_compact:
+        mpl.rcParams["pdf.fonttype"] = 42
+        save_compact_representatives()
+        return
     if args.paper:
         paper_figures()
         return

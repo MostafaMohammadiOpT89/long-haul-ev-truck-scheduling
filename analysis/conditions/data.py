@@ -4,10 +4,7 @@ import hashlib
 import numpy as np
 import pandas as pd
 from common.paths import ROOT
-from experiments.paper_scope import BASE, PARAMETERS, SENSITIVITIES
-
-SOURCE = ROOT / "output/runs/summary.csv"
-MEMBERS = ROOT / "instances/PAPER_INSTANCE_SET_43.txt"
+from analysis.common.paper_results import BASE, PARAMETERS, SENSITIVITIES, SOURCE, MEMBERS, load_summary
 CLASSES = ["short", "med", "long"]
 NAMES = {"short": "Short", "med": "Medium", "long": "Long", "all": "All instances"}
 TOL = 1e-7  # Hours; floating-point noise only.
@@ -17,7 +14,7 @@ def sha(path):
 
 
 def at_base(frame, except_parameter=None):
-    mask = np.ones(len(frame), dtype=bool)
+    mask = frame.rest_charge_sync.eq(True).to_numpy(copy=True)
     for field, value in zip(PARAMETERS, BASE):
         if field != except_parameter:
             mask &= frame[field].eq(value).to_numpy()
@@ -27,19 +24,17 @@ def at_base(frame, except_parameter=None):
 def load_pairs():
     ids = set(MEMBERS.read_text().splitlines())
     assert len(ids) == 43
-    raw = pd.read_csv(SOURCE)
+    raw = load_summary()
     raw = raw[raw.instance_id.isin(ids) & raw.policy.eq("partial_labeling")
-              & raw.record_status.eq("record_available")].copy()
+              & raw.record_status.eq("record_available") & raw.rest_charge_sync.eq(True)].copy()
     assert not raw.result_conflict.any(), "Resolve conflicting observations before plotting"
     assert raw.feasible_reported.eq(True).all()
     assert raw.makespan_hours.notna().all()
-    refs = raw[raw.vehicle_type.eq("diesel_proxy") & raw.battery_kwh.eq(1e10)].copy()
+    refs = raw[raw.vehicle_type.eq("diesel_proxy") & raw.battery_kwh.eq(1e8)].copy()
     assert len(refs) == refs.instance_id.nunique() == 43
     assert set(refs.instance_id) == ids
     refs = refs[["instance_id", "makespan_hours", "model_run_id"]].rename(
         columns={"makespan_hours": "diesel_hours", "model_run_id": "diesel_model_run_id"})
-    older = raw[raw.vehicle_type.eq("diesel_proxy") & raw.battery_kwh.eq(1e8)].merge(refs, on="instance_id")
-    assert np.allclose(older.makespan_hours, older.diesel_hours, atol=TOL, rtol=0)
     ev = raw[raw.vehicle_type.eq("electric")].merge(refs, on="instance_id", validate="many_to_one")
     assert not ev.duplicated(["instance_id", *PARAMETERS]).any()
     assert ev.diesel_hours.gt(0).all()
@@ -72,10 +67,10 @@ def matched_slices(ev):
         subset = at_base(ev, except_parameter=param)
         intended = sorted({BASE[index], *SENSITIVITIES[index]})
         available = sorted(subset[param].unique())
-        assert set(available) <= set(intended) and BASE[index] in available
+        assert set(available) == set(intended), f"Incomplete settings for {param}"
         assert len(available) >= 2
         cohort = set.intersection(*[set(g.instance_id) for _, g in subset.groupby(param)])
-        assert cohort
+        assert cohort == set(MEMBERS.read_text().splitlines()), f"Incomplete cohort for {param}"
         selected = subset[subset.instance_id.isin(cohort)].copy()
         wide = selected.pivot(index="instance_id", columns=param, values="gap_pct")
         assert wide.notna().all().all() and len(wide) == len(cohort)

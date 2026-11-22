@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 *.egg-info/
 .pytest_cache/
+.tmp/
 legacy/local_artifacts/
 output/runs/*
 output/generated_instances/

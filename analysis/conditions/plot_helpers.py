@@ -1,6 +1,7 @@
 """Shared rendering helpers for the current base and sensitivity figures."""
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 from analysis.conditions.data import CLASSES, NAMES, summarize
 COLORS = ["#247E8B", "#BF783C", "#7967A3"]
 INK = "#24333A"
@@ -28,7 +29,9 @@ def clean(ax):
 
 
 def draw_base(ax, base, field):
-    ymax = 6.2 if field == "gap_pct" else 197
+    peak_row = base.loc[base[field].idxmax()]
+    peak = peak_row[field]
+    ymax = max(1, 1.15 * peak)
     for i, (route, color) in enumerate(zip(CLASSES, COLORS), 1):
         values = base[base.route_class.eq(route)].sort_values("instance_id")[field].to_numpy()
         ax.boxplot(values, positions=[i], widths=.45, showfliers=False, patch_artist=True,
@@ -38,14 +41,21 @@ def draw_base(ax, base, field):
         ax.scatter(i + swarm(values, ymax * .029), values, color=color, s=25,
                    edgecolor="white", linewidth=.5, zorder=4)
         ax.scatter(i, values.mean(), marker="D", s=43, facecolor="white", edgecolor=INK, zorder=5)
-    ax.set_xticks([1, 2, 3], [f"{NAMES[c]}\n(n = {base.route_class.eq(c).sum()})" for c in CLASSES])
+        mean_label = f"{values.mean():.2f}%" if field == "gap_pct" else f"{values.mean():.1f} min"
+        ax.annotate(mean_label, (i, values.mean()), xytext=(-9 if i == 3 else 9, 0),
+                    textcoords="offset points", ha="right" if i == 3 else "left",
+                    va="center", fontsize=9, color=INK, zorder=6,
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=.88, pad=1))
+    ax.set_xticks([1, 2, 3], [NAMES[c] for c in CLASSES])
     ax.set_xlim(.5, 3.5)
     ax.set_ylim(-ymax * .035, ymax)
     ax.set_ylabel("Electric minus diesel (%)" if field == "gap_pct" else "Electric minus diesel (minutes)")
-    ax.set_yticks(range(7) if field == "gap_pct" else np.arange(0, 181, 30))
-    peak = base[field].max()
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=7, integer=field == "gap_minutes"))
+    peak_class = CLASSES.index(peak_row.route_class)
+    x = peak_class + 1
     ax.annotate(f"{peak:.2f}%" if field == "gap_pct" else f"{peak:.0f} min",
-                xy=(2, peak), xytext=(2.20, peak), va="center", fontsize=9, color=COLORS[1])
+                xy=(x, peak), xytext=(-14 if x == 3 else 14, 0), textcoords="offset points",
+                ha="right" if x == 3 else "left", va="center", fontsize=9, color=COLORS[peak_class])
     clean(ax)
 
 
