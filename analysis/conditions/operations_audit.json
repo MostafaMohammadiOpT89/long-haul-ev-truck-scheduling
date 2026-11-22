@@ -1,6 +1,6 @@
 {
   "details_sha256": "7ada81658ddee078a08d0636589159fc91a834fa27f39974ba520576b55fbaec",
-  "code_sha256": "648ce271ae8fd6bd40b67d7e268e0140b0f11fee1e7920e3d85d0b4b2f609ec2",
+  "code_sha256": "3f25fc3a9e70e9fbb8d629f6f0ceb7704bd6eb189a09a599eccf39a9e7e88181",
   "base_n": 43,
   "charging_stops": 404,
   "physical_charging_minutes": 21758.95604657032,
@@ -340,7 +340,7 @@
   ],
   "conventions": [
     "Pooled energy and stop shares, not equal-weight instance shares.",
-    "Rest charging right-aligned for display; within-rest timing is not uniquely observed.",
+    "Charging left-aligned within breaks and rests for display; within-interruption timing is not uniquely observed.",
     "Diesel proxy charge actions omitted from timeline.",
     "No optimality or inevitability claim is inferred from the decomposition."
   ]

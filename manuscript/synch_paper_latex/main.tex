@@ -964,47 +964,23 @@ Figure~\ref{fig:representative_routes} illustrates three representative instance
 \end{figure}
 
 
-The computational experiments use different technological and infrastructure parameters, as summarized in Table~\ref{tab:scen_par}. 
+% Scenario design: tested values and base settings
+Table~\ref{tab:scen_par} summarizes the vehicle and infrastructure parameters used in the sensitivity analysis. Each parameter is varied individually while the others remain at their base values.
 
 \begin{table}[htbp]
-\caption{Scenario parameters and fixed HoS parameters.}
-\label{tab:scen_par}
 \centering
+\caption{Scenario parameter values. Bold values indicate the base settings.}
+\label{tab:scen_par}
 \small
-\setlength{\tabcolsep}{5pt}
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}llll@{}}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lll@{}}
 \toprule
-\multicolumn{4}{@{}l}{\textit{Scenario parameters}} \\
-\textbf{Parameter} & \textbf{Symbol} &
-\textbf{Base value} & \textbf{Sensitivity values} \\
+Parameter & Symbol & Values tested \\
 \midrule
-Battery capacity
-    & \(B\) & 500 kWh & 300, 750, 1000 kWh \\
-Charging power
-    & \(P_{\text{ch}}\) & 350 kW & 500, 1000 kW \\
-Maximum charging-station spacing
-    & \(d_{\text{CS}}\) & 60 km & 40, 80, 100 km \\
-Energy consumption
-    & \(\alpha\) & 1.49 kWh/km & 1.12, 2.08 kWh/km \\
-
-\addlinespace[0.6em]
-\multicolumn{4}{@{}l}{\textit{Fixed HoS parameters}} \\
-\textbf{Parameter} & \textbf{Symbol} &
-\multicolumn{2}{l}{\textbf{Value}} \\
-\midrule
-Maximum continuous driving time
-    & \(t_{\text{drive}|B}\) & \multicolumn{2}{l}{4.5 h} \\
-Daily driving limit
-    & \(t_{\text{drive}|R}\) & \multicolumn{2}{l}{9 h} \\
-Maximum elapsed time before break
-    & \(t_{\text{elapsed}|B}\) & \multicolumn{2}{l}{6 h} \\
-Maximum elapsed time before daily rest
-    & \(t_{\text{elapsed}|R}\) & \multicolumn{2}{l}{13 h} \\
-Minimum break duration
-    & \(t_{\text{break}}\) & \multicolumn{2}{l}{0.75 h} \\
-Minimum daily rest duration
-    & \(t_{\text{rest}}\) & \multicolumn{2}{l}{11 h} \\
+Battery capacity (kWh) & \(B\) & 300, \textbf{500}, 750, 1000 \\
+Charging power (kW) & \(P_{\text{ch}}\) & \textbf{350}, 500, 1000 \\
+Maximum station spacing (km) & \(d_{\text{CS}}\) & 40, \textbf{60}, 80, 100 \\
+Energy consumption (kWh/km) & \(\alpha\) & 1.12, \textbf{1.49}, 2.08 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1015,7 +991,8 @@ The maximum charging-station spacing ranges from 40 to 100~km. This range reflec
 
 Charging stations are inserted separately along each route leg. If a leg is shorter than the selected maximum spacing, one station is placed at its midpoint. Otherwise, stations are distributed such that the distance between consecutive charging opportunities does not exceed the selected spacing. The spacing parameter thus represents an upper bound rather than the exact distance between neighboring stations.
 
-The HoS parameters are fixed across all experiments. Following \citet{goel2017exact}, we use maximum continuous and daily driving times of 4.5 and 9~h, maximum elapsed times of 6 and 13~h before a break and daily rest, and minimum break and daily-rest durations of 0.75 and 11~h, respectively. 
+% Fixed HoS parameters used throughout the experiments
+The HoS parameters are fixed across all experiments. Following \citet{goel2017exact}, maximum continuous and daily driving times are 4.5 and 9~h, respectively. The maximum elapsed times before a break and daily rest are 6 and 13~h, and their minimum durations are 45~min and 11~h, respectively. 
 
 
 
@@ -1139,6 +1116,7 @@ The following restrictions are imposed:
 \label{sec:Computational Results}
 
 All algorithms and experimental procedures were implemented in Python \red{[version: Mostafa]}. The experiments were executed on \red{[processor model and clock speed]}, with \red{[RAM]}, running \red{[operating system]}; \red{[number of cores per run and parallel execution setup]}. All reported runs produced feasible schedules. The labeling runs are reported as not having timed out. \red{[Confirm the computing environment, the configured 3000-minute solver limit, and that label processing completed in every labeling run before describing all reference solutions as proven optimal.]}
+For the base-case partial-charging instances, mean computation times were 1.59, 16.09, and 114.46~minutes for short, medium, and long routes, respectively.
 The implementation, benchmark instances, and experiment configurations are available at \red{[public repository URL]}.
 
 Section~\ref{sec:results_conditions} investigates the conditions under which electric trucks can approach diesel route durations, examining charging synchronization and sensitivity to vehicle and infrastructure characteristics. Section~\ref{sec:results_partial_full} assesses the value of partial rather than full charging, while Section~\ref{sec:results_simple_rules} compares the driver-inspired heuristic with joint optimization.
@@ -1149,7 +1127,7 @@ We report relative differences in route duration, calculated per instance before
 \label{sec:results_conditions}
 
 \paragraph{Base-case performance}
-We compare electric and diesel schedules at the base settings to quantify the additional route time required for electric operation. The diesel reference retains the driver-scheduling constraints while making energy availability nonbinding. Figure~\ref{fig:conditions_base} presents the distribution of relative time penalties and absolute additional route times for each route class.
+We compare electric and diesel schedules at the base settings to quantify the additional route time required for electric operation. We compute the diesel reference using the same labeling algorithm, with a sufficiently large battery capacity to make the energy constraints nonbinding. Figure~\ref{fig:conditions_base} presents the distribution of relative time penalties and absolute additional route times for each route class.
 
 \begin{figure}[htbp]
     \centering
@@ -1170,9 +1148,7 @@ We compare electric and diesel schedules at the base settings to quantify the ad
     \label{fig:conditions_base}
 \end{figure}
 
-The mean percentage penalty is modest in all three route classes: 1.31\% for short routes, 1.26\% for medium routes, and 1.85\% for long routes. Across all instances, the mean penalty is 1.48\%, and 42 of the 43 instances have a penalty below 5\%. Eleven instances match the diesel route duration, comprising eight short and three medium routes. Thus, under the base-case conditions, charging can often be accommodated with little or no increase in total route time.
-
-The absolute differences give a more differentiated picture. Mean additional time increases from 24.2 minutes on short routes to 50.4 minutes on medium routes and 145.0 minutes on long routes. The largest absolute penalty is 316.0 minutes. Since route duration includes daily rests, a small percentage increase can still represent several hours of additional time. For transport planning, the low relative penalties therefore need to be considered together with their implications for vehicle availability and arrival times, especially on longer routes.
+The mean time penalty is low at 1.48\% across all instances, and eleven instances match the diesel route duration. Several instances nevertheless incur substantially larger delays. On long routes, percentage penalties remain relatively small, but can correspond to several additional hours of route time. These results suggest that electric operation can work well on many routes, but suitability must be assessed individually.
 
 \paragraph{The role of charging synchronization}
 To understand why the relative penalties are small, we examine when charging takes place. Figure~\ref{fig:charge_split} separates charging during breaks, during daily rests, and outside these interruptions. The energy shares indicate how much energy is replenished in each context, while the stop shares describe how charging visits are distributed.
@@ -1186,7 +1162,7 @@ To understand why the relative penalties are small, we examine when charging tak
 
 Almost all charging is synchronized with a break or daily rest. Pooling energy across all routes, 51.5\% is charged during breaks and 48.1\% during daily rests, leaving only 0.4\% outside either interruption. Daily rests account for 37.4\% of charging stops but almost half of the charged energy. Their longer duration therefore provides a substantial opportunity for energy replenishment. The same broad pattern holds across the three route classes, although the balance between charging during breaks and rests differs.
 
-However, a high share of synchronized charging does not by itself imply a small time penalty. A charging stop can coincide with a break that would not have been needed in the diesel schedule. To distinguish this effect from charging that directly extends route duration, Table~\ref{tab:penalty_summary} decomposes the additional time into charging outside breaks and rests and additional break time. Driving, customer-service, and daily-rest durations are unchanged within each base-case electric--diesel pair.
+While very little charging takes place outside breaks and daily rests, electric routes can still take longer because charging may require breaks that are not needed in the diesel schedule. Table~\ref{tab:penalty_summary} separates this additional break time from charging time outside breaks and rests.
 
 \begin{table}[htbp]
     \centering
@@ -1209,14 +1185,14 @@ However, a high share of synchronized charging does not by itself imply a small 
     \end{tabular}
 \end{table}
 
-Additional breaks account for 97.0\% of the total additional time across all instances. Of the 32 instances with a positive penalty, 28 incur only additional break time, while four also incur charging time outside breaks and rests. On long routes, the mean additional break time is 144.0 minutes, compared with only 1.0 minute of uncovered charging. The main source of the remaining penalty is therefore the number and timing of interruptions needed to accommodate energy replenishment. Maximizing the share of synchronized charging alone would miss this effect.
+Additional breaks account for 97.0\% of the total time penalty. This is particularly evident on long routes, where almost all additional time comes from extra breaks.
 
 Figure~\ref{fig:operations} illustrates these mechanisms through three paired schedules. The examples show charging accommodated within existing daily rests, charging that extends beyond the available interruptions, and charging accommodated within an additional break.
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/conditions/operations.pdf}
-    \caption{Illustrative electric--diesel schedules for three base-case instances, identified in the panel titles. Hatched teal bars show physical charging time. Charging within a daily rest is right-aligned for display; its exact position is not unique. The examples illustrate scheduling mechanisms rather than their frequency.}
+    \caption{Illustrative electric--diesel schedules for three base-case instances, identified in the panel titles. Charging is left-aligned within breaks and daily rests for display; its exact position is not unique. The examples illustrate scheduling mechanisms rather than their frequency.}
     \label{fig:operations}
 \end{figure}
 
@@ -1228,13 +1204,11 @@ Daily rests provide almost half of the charged energy in the base case. We there
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/conditions/overnight_charging.pdf}
-    \caption{Effect of allowing charging during daily rests. Bars and labels show mean route-time penalties relative to diesel; whiskers span the interquartile range across instances. Charging during breaks is permitted and mandatory daily rests are retained in both cases.}
+    \caption{Effect of allowing charging during daily rests. Bars and labels show mean route-time penalties relative to diesel. Charging during breaks is permitted and mandatory daily rests are retained in both cases.}
     \label{fig:overnight_charging}
 \end{figure}
 
-Removing overnight charging increases route duration for every instance. Across all routes, the mean penalty relative to diesel rises from 1.48\% to 5.93\%. The corresponding mean additional time rises from 75.5 to 307.7 minutes. Relative to the electric base case, this is an increase of 232.2 minutes per route. The increase is particularly large in absolute terms for long routes: disabling overnight charging adds an average of 380.9 minutes, compared with 73.0 minutes for short routes and 221.6 minutes for medium routes.
-
-Thus, the near-diesel performance observed in the base case depends substantially on access to charging during daily rests. For infrastructure planning, this points to the importance of charging opportunities at locations where drivers can spend their daily rest. The experiment isolates the scheduling value of such access; it does not account for charger congestion, parking availability, or the cost of providing these facilities.
+Without overnight charging, the mean time penalty rises from 1.48\% to 5.93\%, with longer durations for every route. Long routes require an additional 6.3 hours on average compared with the electric base case. The near-diesel performance of the base case therefore depends heavily on charging access at daily-rest locations, making these locations important for infrastructure planning.
 
 \paragraph{Technology and infrastructure sensitivities}
 We next assess how the electric--diesel time penalty changes when battery capacity, charging power, station spacing, or energy consumption is varied. Figure~\ref{fig:conditions_sensitivity} presents these experiments by route class. Each parameter is varied separately, with the other parameters held at their base values and overnight charging enabled.
@@ -1242,6 +1216,7 @@ We next assess how the electric--diesel time penalty changes when battery capaci
 \begin{figure}[htbp]
     \centering
     \captionsetup{skip=4pt}
+    \captionsetup[subfigure]{skip=0pt}
     \begin{subfigure}[t]{0.49\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures/conditions/battery.pdf}
@@ -1283,7 +1258,7 @@ Energy consumption strongly affects the results. Increasing consumption from 1.4
 \subsection{The value of partial versus full charging}
 \label{sec:results_partial_full}
 
-Charging to full capacity is a simple operational rule, but it may require more time at a stop than can be accommodated within a break. We investigate the value of choosing the charging amount by comparing full- and partial-charging labeling solutions at the base settings. Both use the same driver constraints and zero charging-station service overhead, so the comparison isolates the charging-policy restriction. Figure~\ref{fig:paired_route_time} presents the resulting savings as a percentage of full-charging route duration.
+Charging to full capacity at every stop is simple, but may extend stops unnecessarily. Figure~\ref{fig:paired_route_time} compares full- and partial-charging schedules at the base settings, with all other assumptions unchanged.
 
 \begin{figure}[htbp]
     \centering
@@ -1301,9 +1276,9 @@ Charging to full capacity is a simple operational rule, but it may require more 
 \end{figure}
 \end{comment}
 
-Partial charging gives a shorter route duration for every instance. Mean percentage savings are 0.71\% for short routes, 0.99\% for medium routes, and 0.86\% for long routes. The corresponding absolute savings increase from 15.0 to 44.9 and 69.0 minutes, respectively. Across all instances, the mean saving is 0.86\% of full-charging duration, corresponding to 44.3 minutes. Thus, the relative improvement is modest, but the absolute benefit can be operationally relevant on routes with repeated charging stops.
+Partial charging reduces route duration for every instance, saving an average of 0.86\%, or 44.3~minutes. Mean savings increase from 15.0~minutes on short routes to 44.9 and 69.0~minutes on medium and long routes. The relative gains are modest, but can represent useful time savings on longer routes.
 
-To examine how these savings arise, Figure~\ref{fig:charging_example} compares the battery-energy profiles for \texttt{long\_\allowbreak cl3\_\allowbreak cu12\_\allowbreak Balanced}, the instance with the largest absolute saving. The two panels show the energy carried along the route under full and partial charging.
+Figure~\ref{fig:charging_example} illustrates how these savings arise by comparing battery-energy profiles for \texttt{long\_\allowbreak cl3\_\allowbreak cu12\_\allowbreak Balanced}, the instance with the largest absolute saving.
 
 \begin{figure}[htbp]
     \centering
@@ -1313,12 +1288,12 @@ To examine how these savings arise, Figure~\ref{fig:charging_example} compares t
     \label{fig:battery_profiles}
 \end{figure}
 
-Under full charging, the battery is replenished to capacity at every charging stop. Partial charging instead combines full replenishment at some stops with smaller amounts at others, allowing the vehicle to continue with less energy when this is sufficient for the following part of the route. For this instance, the entire 114.8-minute saving comes from reducing charging time outside breaks and rests; total driving, service, break, and daily-rest times are unchanged. The benefit therefore comes from adapting energy replenishment to the available interruptions and subsequent charging opportunities. It already appears under the assumed constant charging rate, without requiring slower charging at high states of charge.
+Partial charging allows the truck to leave some stops before the battery is full, adapting charging amounts to subsequent energy needs and charging opportunities. In this example, it saves 114.8~minutes entirely by reducing charging outside breaks and rests; all other activity durations are unchanged. These savings arise even with a constant charging rate.
 
 \subsection{Simple scheduling rules versus joint optimization}
 \label{sec:results_simple_rules}
 
-A driver can use simple rules to combine charging with an upcoming break or daily rest, but these decisions also affect later interruptions. We assess how closely such rules can reproduce the partial-charging labeling solution using the driver-inspired heuristic from Section~\ref{sec:driver_heuristic}. Figure~\ref{fig:heuristic_premiums} presents its route-time premium at the base synchronization horizon of one hour.
+We compare the driver-inspired heuristic from Section~\ref{sec:driver_heuristic} with joint optimization to assess the value of planning charging, breaks, and rests together. Figure~\ref{fig:heuristic_premiums} shows the heuristic's route-time premium at the base synchronization horizon of one hour.
 
 \begin{figure}[htbp]
     \centering
@@ -1328,16 +1303,16 @@ A driver can use simple rules to combine charging with an upcoming break or dail
     \label{fig:overlap_premium}
 \end{figure}
 
-The driver-inspired heuristic produces feasible schedules for all instances, with a mean premium of 4.64\% and a median of 2.60\%. Mean premiums decrease with route class, from 6.87\% for short routes to 4.75\% for medium routes and 2.59\% for long routes. In absolute terms, however, the mean additional time increases from 132.7 to 184.6 and 201.0 minutes, respectively.
+The heuristic produces feasible schedules for all instances, but route durations are on average 4.64\% longer than with joint optimization. Mean premiums decrease from 6.87\% on short routes to 2.59\% on long routes, while the corresponding absolute delays increase from 132.7 to 201.0~minutes.
 
 \begin{comment}
 The full-charge heuristic gives a higher overall mean premium of 6.75\%. Allowing the heuristic to adapt the charging amount therefore improves its average performance, while a gap to joint optimization remains.
 \end{comment}
 
-The distribution is strongly affected by a small number of routes. Six heuristic schedules contain one more daily rest than the corresponding labeling solution. The two largest percentage premiums, 32.5\% and 31.6\%, both occur on short routes and correspond to an additional 11-hour daily rest partly offset by one fewer 45-minute break. Their net additional time is 10.25 hours. These cases illustrate the consequence of local decisions over a multi-day route: a schedule that synchronizes charging at the current stop can still require an additional daily rest later. The comparison evaluates this particular set of rules rather than the performance of drivers in practice.
+Six heuristic schedules require an additional daily rest. This explains the two largest premiums, both exceeding 30\%, and shows how local scheduling decisions can lead to substantial delays later in the route. The comparison concerns the specified heuristic rather than driver performance in practice.
 
 \paragraph{Sensitivity to the synchronization horizon}
-The horizon determines how early the heuristic may take an upcoming break or rest at a charging station. A short horizon limits opportunities for early synchronization, while a long horizon allows interruptions to be taken well before they become mandatory. Figure~\ref{fig:sync_horizon} shows how the driver-inspired heuristic performs when this parameter is varied from zero to 120 minutes, using the same routes and partial-charging references throughout.
+Figure~\ref{fig:sync_horizon} examines synchronization horizons from zero to 120~minutes. This parameter controls how early the heuristic may take a break or rest at a charging station.
 
 \begin{figure}[htbp]
     \centering
@@ -1346,9 +1321,9 @@ The horizon determines how early the heuristic may take an upcoming break or res
     \label{fig:sync_horizon}
 \end{figure}
 
-Performance is not monotone in the horizon. The mean premium is 5.73\% at zero minutes and reaches its lowest observed value, 3.75\%, at 45 minutes. It then increases to 4.64\% at the base horizon of 60 minutes and 13.84\% at 120 minutes. Variation across routes also increases substantially at the longer horizons. Allowing earlier synchronization is therefore beneficial only up to a point for this rule set. Taking an interruption early changes the remaining driving opportunities, so a longer horizon does not necessarily produce a better overall schedule.
+The lowest mean premium is 3.75\% at a 45-minute horizon, compared with 5.73\% at zero minutes and 13.84\% at 120~minutes. Allowing earlier synchronization helps up to a point, but taking breaks or rests too early can worsen the overall schedule.
 
-The 45-minute horizon performs best on average among the tested settings, but this is an in-sample comparison on the benchmark routes. It does not establish a universally preferred horizon. Even at this setting, the mean additional time relative to partial-charging labeling is 149.9 minutes. Parameter tuning improves the heuristic, but the remaining difference indicates the value of considering the consequences of charging and interruption decisions over the full route.
+Even at the best tested horizon, the heuristic adds 149.9~minutes per route on average. Tuning improves performance, but joint planning over the full route still provides substantial time savings. The preferred horizon may differ for other routes.
 % Backup full-charge heuristic results are available only at the one-hour horizon.
 
 

@@ -2,7 +2,7 @@
 
 The saved charge activity duration is *additional* elapsed time. Physical
 charging time is recovered from charged energy / power. For display only,
-charging within rest is placed at the end of the rest (placement is not unique).
+charging is left-aligned within breaks and rests (placement is not unique).
 """
 import json
 from shutil import copyfile
@@ -41,7 +41,17 @@ def durations(result):
 
 def reconstruct_charges(result, instance_id):
     """Validate chronological energy balance and locate physical charging bars."""
-    return schedule_charges(result, instance_id)
+    charges = schedule_charges(result, instance_id)
+    timeline = result["activity_timeline"]
+    for charge in charges:
+        if charge["context"] in {"break", "rest"}:
+            stop = next(e for e in reversed(timeline[:charge["event_index"]])
+                        if e["type"] in {"break", "rest"})
+            assert stop["type"] == charge["context"]
+            charge["display_start_hours"] = stop["start_time"]
+            charge["display_end_hours"] = stop["start_time"] + charge["physical_minutes"] / 60
+            assert charge["display_end_hours"] <= stop["end_time"] + charge["outside_minutes"] / 60 + TOL
+    return charges
 
 
 def analyze(base):
@@ -69,7 +79,7 @@ def analyze(base):
                          ev_breaks=ev["number_of_breaks"], diesel_breaks=diesel["number_of_breaks"],
                          ev_rests=ev["number_of_rests"], diesel_rests=diesel["number_of_rests"],
                          category=category))
-        events.extend(er["validated_charges"])
+        events.extend(reconstruct_charges(ev, row.instance_id))
         provenance.append(dict(instance_id=row.instance_id, electric_run=row.model_run_id,
                                diesel_run=row.diesel_model_run_id,
                                electric_summary_row=er["summary_row_index"],
@@ -299,8 +309,8 @@ def write_latex(folder, examples):
     lines = [r"\begin{figure}[htbp]", r"    \centering",
              r"    \includegraphics[width=\linewidth]{figures/conditions/operations.pdf}",
              r"    \caption{Illustrative base-case electric--diesel schedules for " + names +
-             ", from top to bottom. Hatched teal bars show physical charging time reconstructed from energy and power. "
-             "Charging within a daily rest is right-aligned for display; its exact position is not unique. "
+             ", from top to bottom. "
+             "Charging is left-aligned within breaks and daily rests for display; its exact position is not unique. "
              "The examples follow recorded minimum-time paths and illustrate mechanisms rather than their frequency.}",
              r"    \label{fig:operations}", r"\end{figure}", ""]
     (folder / "operations.tex").write_text("\n".join(lines), encoding="utf-8")
@@ -330,7 +340,7 @@ def generate(base, out):
                          "Charging overlays lie within the stated break/rest plus additional-time window.",
                          "Every detail record matches its summary row and source job."],
                  conventions=["Pooled energy and stop shares, not equal-weight instance shares.",
-                              "Rest charging right-aligned for display; within-rest timing is not uniquely observed.",
+                              "Charging left-aligned within breaks and rests for display; within-interruption timing is not uniquely observed.",
                               "Diesel proxy charge actions omitted from timeline.",
                               "No optimality or inevitability claim is inferred from the decomposition."])
     (out / "operations_audit.json").write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")

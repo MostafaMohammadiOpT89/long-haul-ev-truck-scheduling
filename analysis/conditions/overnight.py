@@ -64,16 +64,11 @@ def plot_comparison(stats, folder):
         for offset, mode, color in [(-.19, 'enabled', COLORS[0]), (.19, 'disabled', COLORS[1])]:
             x = np.arange(3) + offset
             means = classes[f'mean_penalty_{unit}_{mode}'].to_numpy()
-            low = classes[f'q25_penalty_{unit}_{mode}'].to_numpy()
-            high = classes[f'q75_penalty_{unit}_{mode}'].to_numpy()
             ax.bar(x, means, width=.32, color=color, alpha=.86, zorder=3)
-            ax.vlines(x, low, high, color=INK, linewidth=1, zorder=4)
-            ax.hlines(low, x-.045, x+.045, color=INK, linewidth=1, zorder=4)
-            ax.hlines(high, x-.045, x+.045, color=INK, linewidth=1, zorder=4)
-            tops.extend(np.maximum(means, high))
-            for xx, mean, q75 in zip(x, means, high):
+            tops.extend(means)
+            for xx, mean in zip(x, means):
                 ax.annotate(f'{mean:.2f}' if unit == 'pct' else f'{mean:.1f}',
-                    (xx, max(mean, q75)), xytext=(0, 5), textcoords='offset points',
+                    (xx, mean), xytext=(0, 5), textcoords='offset points',
                     ha='center', va='bottom', fontsize=8.5, color=color)
         ax.set_xticks(range(3), [NAMES[c] for c in CLASSES])
         ax.set_xlim(-.65, 2.65)
@@ -86,7 +81,8 @@ def plot_comparison(stats, folder):
                loc='upper center', ncol=2, frameon=False, fontsize=10)
     fig.subplots_adjust(left=.08, right=.985, bottom=.13, top=.84, wspace=.35)
     for extension in ['pdf','png']:
-        fig.savefig(folder / f'overnight_charging.{extension}', facecolor='white', dpi=220)
+        fig.savefig(folder / f'overnight_charging.{extension}', facecolor='white', dpi=220,
+                    bbox_inches='tight', pad_inches=.03)
     plt.close(fig)
 
 
@@ -103,8 +99,7 @@ def generate(base, out):
     stats.to_csv(out / 'tables/overnight_summary.csv', index=False)
     plot_comparison(stats, out / 'figures')
     caption = ('Effect of allowing charging during daily rests on base-case partial-charging schedules. '
-        'Bars and labels show mean route-time penalties relative to the same diesel reference; '
-        'whiskers span the empirical interquartile range across instances, not confidence intervals. '
+        'Bars and labels show mean route-time penalties relative to the same diesel reference. '
         'Each enabled--disabled comparison uses the same routes and settings. '
         'Charging during breaks is permitted in both cases, and mandatory daily rests are retained.')
     (out / 'latex/overnight_charging.tex').write_text('\n'.join([
