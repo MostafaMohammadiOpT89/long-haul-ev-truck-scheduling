@@ -1,0 +1,51 @@
+% Preamble: \usepackage{tikz}
+% Insert this file in a centered figure environment.
+% Caption: A prescribed route and a feasible two-day schedule. The truck
+% charges during the driver's break at s_1. After serving c_1, the driver
+% drives for 30 minutes before taking an overnight rest on the way to c_2.
+\definecolor{scheduleAmber}{HTML}{E5A34C}
+\definecolor{scheduleCustomer}{HTML}{7294AB}
+\definecolor{scheduleTeal}{HTML}{007A78}
+\definecolor{scheduleDriving}{HTML}{E0E4E7}
+\definecolor{scheduleRest}{HTML}{A195B8}
+\begin{tikzpicture}[x=.53cm,y=1cm,font=\small,
+  stop/.style={draw,fill=white,inner sep=2pt,minimum size=5mm},
+  endpoint/.style={stop,fill=scheduleAmber},
+  customer/.style={stop,circle,fill=scheduleCustomer!55},
+  annotation/.style={font=\footnotesize,inner sep=1pt}]
+  % Cumulative driving hours, scaled to the same total width as the schedule.
+  \pgfmathsetmacro{\routeScale}{25.75/13}
+  \node[endpoint] (o) at (0,0) {$o$};
+  \node[stop,fill=scheduleTeal!60] (s1) at ({4.5*\routeScale},0) {$s_1$};
+  \node[customer] (c1) at ({8.5*\routeScale},0) {$c_1$};
+  \node[customer] (c2) at ({11.5*\routeScale},0) {$c_2$};
+  \node[endpoint] (d) at ({13*\routeScale},0) {$d$};
+  \foreach \a/\b/\duration in {o/s1/4.5,s1/c1/4,c1/c2/3,c2/d/1.5}{
+    \draw[->] (\a) -- node[above,font=\footnotesize] {\duration\,h} (\b);
+  }
+  % Schedule widths are proportional to duration; coordinates are elapsed hours.
+  \foreach \start/\finish/\shade in {
+      0/4.5/scheduleDriving,4.5/5.25/scheduleTeal!64,5.25/9.25/scheduleDriving,
+      9.25/9.75/scheduleCustomer!55,9.75/10.25/scheduleDriving,10.25/21.25/scheduleRest,
+      21.25/23.75/scheduleDriving,
+      23.75/24.25/scheduleCustomer!55,24.25/25.75/scheduleDriving}{
+    \filldraw[fill=\shade,draw=black!70,line width=.4pt]
+      (\start,-1.48) rectangle (\finish,-1.06);
+  }
+  \foreach \pos/\symbol in {4.875/s_1,9.5/c_1,24/c_2}{
+    \node[font=\tiny,inner sep=0pt] at (\pos,-1.27) {$\symbol$};
+  }
+  \foreach \pos in {2.25,7.25,22.5,25}{
+    \node[font=\footnotesize] at (\pos,-1.27) {Drive};
+  }
+  \draw (10,-1.48) -- (10,-1.63);
+  \node[annotation,below] at (10,-1.63) {Drive (30 min)};
+  \node[font=\footnotesize] at (15.75,-1.27) {Overnight rest (11 h)};
+  \foreach \pos/\label/\anchor in {
+      4.875/{Break + charge at $s_1$ (45 min)}/south east,
+      9.5/{Service at $c_1$ (30 min)}/south west,
+      24/{Service at $c_2$ (30 min)}/south east}{
+    \draw (\pos,-1.06) -- (\pos,-.88);
+    \node[annotation,anchor=\anchor] at (\pos,-.88) {\label};
+  }
+\end{tikzpicture}

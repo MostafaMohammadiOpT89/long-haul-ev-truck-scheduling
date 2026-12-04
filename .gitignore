@@ -20,3 +20,5 @@ output/reconstructed*/
 output/executions/
 output/backups/
 !output/runs/README.md
+
+output/execution_catalog/

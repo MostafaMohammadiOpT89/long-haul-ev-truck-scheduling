@@ -6,22 +6,18 @@ Scheduling along prescribed routes, coordinating charging, driver breaks and dai
 
 | Directory | Contents |
 |---|---|
-| `manuscript/` | Current manuscript PDF and local LaTeX sources |
+| `manuscript/` | Supporting documents |
 | `instances/benchmark_v1/` | Generated instance folders (45). Paper set is 43; see `instances/PAPER_INSTANCE_SET_43.txt` |
 | `instances/generator/` | Main clustered-route generator |
-| `legacy/instances/alternative_generator_output/` | Differing generator data; shared files are referenced through `instances/catalog.csv` |
 | `policies/labeling/` | Separate full- and partial-recharge implementations |
 | `policies/heuristics/` | Driver-inspired heuristic |
 | `common/` | Shared input loading, paths, and analysis metrics |
 | `experiments/` | Local execution, explicit JSON configurations, exports, provenance, and cluster execution |
-| `analysis/` | Current base-case and sensitivity figures/tables, plus instance visualization |
-| `output/runs/` | Consolidated summary CSV, detailed JSONL and provenance catalog |
+| `analysis/` | Figure generators and checked-in numeric tables |
+| `output/runs/` | Activity timelines and results for the 989 paper runs |
 | `output/executions/` | Raw records, metadata and jobs for new experiment batches |
-| `legacy/results/raw_runs/` | Archived inherited results and validation batches |
-| `analysis/<question>/figures/`, `tables/` | Generated outputs beside the corresponding analysis code |
 | `tests/` | Dataset integrity, orchestration, policy tests, and pre-migration fixtures |
 | `docs/` | Methods, migration record, and research decisions still to resolve |
-| `legacy/` | Archived raw results and alternate datasets; superseded plotting code/outputs removed |
 
 Run commands from the repository root, using Python 3.10 or newer. Install with:
 
@@ -31,10 +27,6 @@ python -m pip install -e .
 
 This project is intended for an editable source checkout: inputs and output directories live alongside the Python packages.
 
-## Paper computational archive
-
-`reviewer_results/` retains the raw paper comparison on 43 instances: Full recharge, Partial recharge, Driver heuristic (full-charge and overlap-only), and the diesel proxy. These results are included in `output/runs/`; current figures and tables are generated under `analysis/conditions/`.
-
 ## Run an experiment
 
 Start with one short instance across the paper methods (Full, Partial, Driver_FC, Driver_OO):
@@ -43,7 +35,7 @@ Start with one short instance across the paper methods (Full, Partial, Driver_FC
 python -m experiments.run --preset paper_base --instances short_cl1_cu2 --no_diesel
 ```
 
-New batches go to `output/executions/paper_base_<timestamp>/`. Each contains `manifest.json`, raw `results.jsonl` with complete timelines/decisions, and `exports/results.csv`. After a batch completes, run `python -m experiments.consolidate` to refresh `output/runs/summary.csv`, `details.jsonl`, and `catalog.json`. Active analyses read explicit source cohorts from the consolidated details file; see [result files](docs/result_files.md). No Excel workbook is generated automatically.
+New batches go to `output/executions/paper_base_<timestamp>/`. Each contains `manifest.json`, raw `results.jsonl` with complete timelines/decisions, and `exports/results.csv`. Run `python -m experiments.consolidate` to collect new batches in `output/execution_catalog/`.
 
 ```sh
 python -m experiments.run --preset paper_base --algorithms driver_heuristic
@@ -56,28 +48,18 @@ python -m experiments.run --preset station_spacing --algorithms full_labeling --
 
 The diesel reference uses existing methods with the inherited large-battery configuration. Algorithm identity and the driver's `full`/`overlap` charging policy remain distinct result fields.
 
-## Generate the current paper figures
+## Generate the paper figures
 
-The current generator reads the scoped `output/runs/summary.csv` and selected schedules in `details.jsonl`. It writes descriptively named base, sensitivity, and operational PDF/PNG panels, supporting tables, and an Overleaf bundle. See [analysis layout](analysis/README.md).
-
-```sh
-python -m analysis.conditions.run
-python -m analysis.conditions.audit
-python -m analysis.instance_visualization
-```
-
-Set `EV_TRUCK_ANALYSIS_OUTPUT` to redirect generated outputs. The figures use the confirmed 750 kWh / 60 km base, 43 paper instances, and fixed matched cohorts for one-at-a-time sensitivities. The four sensitivity bar charts share a vertical scale. Common loaders still support explicitly selected observations through `analysis/configs/paper_inputs.json` for schedule-level investigation. Superseded scripts and generated outputs were removed; their checksums and recovery archive are recorded in `docs/analysis_cleanup.json`.
+Run `python -m analysis.regenerate` with Tectonic on your PATH. Find the 18 PDFs under [output/paper-figures](output/paper-figures). See [figure build instructions](analysis/README.md).
 
 ## Datasets and generation
 
-`instances/catalog.csv` records dataset version, logical filename, stored path, and SHA-256. The generator variant differs in 147 files and must not be substituted for the benchmark silently. Reconstruct it when needed:
+The catalog records paths and checksums for the 45 benchmark instances. The paper uses the 43 routes in `instances/PAPER_INSTANCE_SET_43.txt`.
 
 ```sh
-python -m instances.materialize legacy_generator_variant output/reconstructed_legacy_generator_variant
+python -m instances.materialize benchmark_v1 output/benchmark_copy
 python -m instances.generator grid --seed 42 --add-unbalanced-variant --out output/generated_instances
 ```
-
-The materializer requires a new destination directory and verifies all source hashes before copying. The main generator follows the mapped benchmark design and now uses seeded randomness throughout. New generated datasets are not exact historical reproductions. For the original mapped instances, use `benchmark_v1`. See [generator provenance](docs/generator_provenance.md) for the comparison and archived alternative.
 
 ## Cluster execution
 
@@ -98,7 +80,3 @@ python -m tests.verify_run output/executions/paper_base_<timestamp>
 ```
 
 The last command checks a short-instance paper-base run against pre-migration results, excluding execution-time/profiling fields. The driver tests replay both policies on the stored instances.
-
-Imported results and figures are preserved for traceability. New runs, generated analyses, and temporary reconstructions are ignored by Git by default; explicitly promote selected research artifacts when needed. Do not copy result files into the analysis source directory.
-
-See [migration notes](docs/migration.md) and the machine-readable [original-file manifest](docs/migration_manifest.json) for provenance and retained historical files.

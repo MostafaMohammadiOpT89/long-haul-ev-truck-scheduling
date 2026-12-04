@@ -112,7 +112,7 @@ def reconstruct_charges(result, instance_id=None):
 def load_details():
     if not DETAILS.is_file():
         return {}
-    stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size) for p in [DETAILS, SOURCE, JSON_SOURCE])
+    stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size) for p in [DETAILS, SOURCE, JSON_SOURCE] if p.exists())
     return _load_details(stamp)
 
 

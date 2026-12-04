@@ -1,7 +1,7 @@
 """Build one summary row per configuration and preserve every source observation.
 
 python -m experiments.consolidate
-Historical files are selected explicitly, avoiding their CSV/JSON mirror exports.
+Reads completed and partial experiment batches from output/executions/.
 """
 from __future__ import annotations
 import argparse
@@ -14,8 +14,7 @@ from pathlib import Path
 from common.paths import ROOT, OUTPUT
 from experiments.paper_scope import BASE, PARAMETERS, configurations, write_summary_views
 
-CONFIG = ROOT / 'experiments/configs/result_sources.json'
-DESTINATION = OUTPUT / 'runs'
+DESTINATION = OUTPUT / 'execution_catalog'
 
 
 def digest(value):
@@ -130,7 +129,7 @@ def read_source(path):
 
 
 def discover_sources():
-    specs = json.loads(CONFIG.read_text())['sources']
+    specs = []
     for path in sorted((OUTPUT / 'executions').glob('*/results.jsonl')):
         manifest_path = path.parent / 'manifest.json'
         manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
@@ -144,6 +143,8 @@ def discover_sources():
 def consolidate(destination=DESTINATION):
     destination = Path(destination)
     specs = discover_sources()
+    if not specs:
+        raise SystemExit('No experiment batches found under output/executions/.')
     groups, sources = {}, []
     paper_ids = appendix_ids()
     base_ids = set()

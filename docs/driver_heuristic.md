@@ -73,9 +73,7 @@ python -m tests.test_driver_heuristic
 ```
 
 Configurations live in `experiments/configs/`. Each run stores complete decision logs in
-`output/executions/<run_id>/results.jsonl`. Explicit source cohorts remain accessible
-through `analysis/configs/paper_inputs.json`. Earlier heuristic plotting scripts were
-retired during the requested cleanup; the heuristic itself and raw results are unchanged.
+`output/executions/<run_id>/results.jsonl`. The paper comparison uses the per-instance results in `analysis/simple_rules/tables/`.
 
 Result columns (CSV/JSON): `policy`, `t_sync_hours`, `total_time`, `num_charges`, `num_breaks`,
 `num_rests`, `num_synchronized_events`, `num_unsynchronized_*`, `total_idle_charging_time_minutes`,

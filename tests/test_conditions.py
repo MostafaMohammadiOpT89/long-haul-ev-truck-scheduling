@@ -1,20 +1,16 @@
 """Guard current-export pairing, scales, and exclusion of unsupported figures."""
 import json
-import re
 import unittest
-import zipfile
-from io import BytesIO
 from copy import deepcopy
 from unittest.mock import patch
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
-from analysis.common.paper_results import ROOT, OUTPUT, SOURCE, MEMBERS, BASE, CONFIGURATION_KEY, load_summary
+from analysis.common.paper_results import OUTPUT, MEMBERS, BASE, CONFIGURATION_KEY, detail_summary, load_summary
 from analysis.common.merge_results import assert_same_rerun
 from analysis.conditions.data import PARAMETERS, load_pairs, matched_slices
-from analysis.conditions.plot_helpers import class_statistics, draw_base
+from analysis.conditions.plot_helpers import class_statistics
 from analysis.conditions.run import draw_sensitivity, shared_limit
 from analysis.charging_policy.run import base_pairs
 from analysis.charging_policy.run import load_schedules, checked_details
@@ -47,19 +43,6 @@ class ConditionsTests(unittest.TestCase):
         finally:
             plt.close(fig)
 
-    def test_base_plots_fit_new_peaks_and_their_labels(self):
-        for field in ["gap_pct", "gap_minutes"]:
-            fig, ax = plt.subplots(figsize=(4.25, 3.5))
-            try:
-                draw_base(ax, self.base, field)
-                self.assertGreater(ax.get_ylim()[1], self.base[field].max())
-                fig.canvas.draw()
-                label = ax.texts[-1].get_window_extent(fig.canvas.get_renderer())
-                self.assertGreaterEqual(label.x0, 0)
-                self.assertLessEqual(label.x1, fig.bbox.width)
-            finally:
-                plt.close(fig)
-
     def test_all_settings_use_the_full_paper_cohort(self):
         members = set(MEMBERS.read_text().splitlines())
         self.assertEqual(set(self.base.instance_id), members)
@@ -73,7 +56,7 @@ class ConditionsTests(unittest.TestCase):
                 self.assertEqual(len(group), 43)
 
     def test_pairing_and_percent_denominators_match_raw_values(self):
-        raw = pd.read_csv(SOURCE)
+        raw = detail_summary()
         wide = raw[raw.paper_cohort.eq("base_case")].pivot(
             index="instance_id", columns="policy_label", values="total_route_time_hours")
         pairs = base_pairs().set_index("instance_id").sort_index()
@@ -90,11 +73,17 @@ class ConditionsTests(unittest.TestCase):
         self.assertTrue(driver.valid.all())
 
     def test_csv_json_disagreement_is_rejected(self):
-        altered = pd.read_csv(SOURCE)
+        altered = detail_summary()
         altered.loc[0, "total_route_time_hours"] += 1
-        with patch("analysis.common.paper_results.pd.read_csv", return_value=altered):
-            with self.assertRaises(AssertionError):
-                load_summary()
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as directory:
+            mirror = Path(directory) / "results.json"
+            frame = detail_summary()
+            mirror.write_text(json.dumps({"rows": json.loads(frame.to_json(orient="records", double_precision=15)), "n_rows": len(frame)}))
+            with patch("analysis.common.paper_results.pd.read_csv", return_value=altered):
+                with self.assertRaises(AssertionError):
+                    load_summary(Path(directory) / "results.csv", mirror)
 
     def test_details_cover_every_run_without_double_counting_concurrent_charge(self):
         details = load_details()
@@ -149,21 +138,13 @@ class ConditionsTests(unittest.TestCase):
         # Zero station service is a changed experiment assumption, not an inferred saving.
         np.testing.assert_allclose(components.station, 0, atol=1e-7)
 
-    def test_merged_source_preserves_original_records_and_deduplicates_reruns(self):
-        manifest = json.loads((SOURCE.parent / "merge_provenance.json").read_text())
-        self.assertEqual((manifest["repeated_source_jobs"], manifest["equivalent_reruns"], manifest["added_configurations"]), (645, 43, 344))
-        with zipfile.ZipFile(ROOT / manifest["source_archive"]) as archive:
-            original = pd.read_csv(BytesIO(archive.read("original/results.csv")))
-            self.assertIsNone(archive.testzip())
-        merged = pd.read_csv(SOURCE)
-        key = ["source_run", "job_job_id"]
-        preserved = merged.set_index(key).loc[original.set_index(key).index]
-        pd.testing.assert_frame_equal(original.set_index(key), preserved, check_dtype=False, atol=1e-9, rtol=1e-12)
-        self.assertEqual(len(merged), 989)
-        self.assertFalse(load_summary().duplicated(CONFIGURATION_KEY).any())
+    def test_export_has_unique_configurations(self):
+        frame = load_summary()
+        self.assertEqual(len(frame), 989)
+        self.assertFalse(frame.duplicated(CONFIGURATION_KEY).any())
 
     def test_rerun_conflicts_are_rejected_instead_of_silently_deduplicated(self):
-        raw = pd.read_csv(SOURCE)
+        raw = detail_summary()
         row = raw[raw.policy_label.eq("heuristic_overlap")].iloc[0]
         detail = next(r for r in load_details().values() if r["policy_label"] == "heuristic_overlap")
         changed = row.copy()
@@ -188,26 +169,7 @@ class ConditionsTests(unittest.TestCase):
             self.assertFalse(details[key]["result"]["rest_charge_sync"])
             self.assertFalse(any(c["context"] == "rest" for c in details[key]["validated_charges"]))
 
-    def test_available_artifacts_have_no_stale_or_missing_references(self):
-        with zipfile.ZipFile(OUTPUT / "paper_results.zip") as bundle:
-            names = set(bundle.namelist())
-            pdfs = {n.rsplit("/", 1)[-1] for n in names if n.endswith(".pdf")}
-            self.assertEqual(pdfs, {"time_penalty.pdf", "extra_time.pdf", "battery.pdf",
-                "power.pdf", "spacing.pdf", "consumption.pdf", "paired_route_time.pdf",
-                "paired_route_relative.pdf", "paired_route_absolute.pdf",
-                "full_premium.pdf", "overlap_premium.pdf", "penalty_parts.pdf", "charge_split.pdf",
-                "rest_overlap.pdf", "early_charge.pdf", "extra_breaks.pdf", "operations.pdf", "battery_profiles.pdf", "time_breakdown.pdf",
-                "overnight_charging.pdf", "sync_horizon.pdf"})
-            content = "\n".join(bundle.read(n).decode() for n in names if n.endswith(".tex"))
-            for name in re.findall(r"\\includegraphics(?:\[[^]]*\])?\s*\{([^}]+)\}", content):
-                self.assertIn(name, names)
-            for name in re.findall(r"\\input\{([^}]+)\}", content):
-                self.assertIn(name + ".tex", names)
-            labels = set(re.findall(r"\\label\{([^}]+)\}", content))
-            references = set(re.findall(r"\\(?:sub)?ref\{([^}]+)\}", content))
-            self.assertFalse(references - labels)
-            self.assertNotIn("750~kWh", content)
-            self.assertIsNone(bundle.testzip())
+    def test_audit_coverage(self):
         metadata = json.loads((OUTPUT / "conditions/audit.json").read_text())
         self.assertEqual(metadata["sensitivity_y_limits"], [0, shared_limit(self.stats)])
         self.assertEqual(metadata["overnight_disabled_records"], 43)

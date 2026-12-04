@@ -1,16 +1,11 @@
 """Matched partial-charging comparison with and without daily-rest charging."""
 import json
 
-import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
-from matplotlib.ticker import MaxNLocator
-import numpy as np
 import pandas as pd
 
 from analysis.common.paper_results import BASE, PARAMETERS, MEMBERS, load_summary, require
 from analysis.common.schedules import load_details
 from analysis.conditions.data import CLASSES, NAMES, load_pairs
-from analysis.conditions.plot_helpers import COLORS, INK, clean
 
 
 def paired_results(base=None):
@@ -55,37 +50,6 @@ def summary_table(pairs):
     return pd.DataFrame(rows)
 
 
-def plot_comparison(stats, folder):
-    fig, axes = plt.subplots(1, 2, figsize=(8.5, 3.35))
-    classes = stats.set_index('route_class').loc[CLASSES]
-    for ax, unit, ylabel in zip(axes, ['pct', 'minutes'],
-            ['Electric minus diesel (%)', 'Electric minus diesel (minutes)']):
-        tops = []
-        for offset, mode, color in [(-.19, 'enabled', COLORS[0]), (.19, 'disabled', COLORS[1])]:
-            x = np.arange(3) + offset
-            means = classes[f'mean_penalty_{unit}_{mode}'].to_numpy()
-            ax.bar(x, means, width=.32, color=color, alpha=.86, zorder=3)
-            tops.extend(means)
-            for xx, mean in zip(x, means):
-                ax.annotate(f'{mean:.2f}' if unit == 'pct' else f'{mean:.1f}',
-                    (xx, mean), xytext=(0, 5), textcoords='offset points',
-                    ha='center', va='bottom', fontsize=8.5, color=color)
-        ax.set_xticks(range(3), [NAMES[c] for c in CLASSES])
-        ax.set_xlim(-.65, 2.65)
-        ax.set_ylim(0, max(tops) * 1.22)
-        ax.set_ylabel(ylabel)
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
-        clean(ax)
-    fig.legend(handles=[Patch(facecolor=COLORS[0], alpha=.86, label='Overnight charging enabled'),
-                        Patch(facecolor=COLORS[1], alpha=.86, label='Overnight charging disabled')],
-               loc='upper center', ncol=2, frameon=False, fontsize=10)
-    fig.subplots_adjust(left=.08, right=.985, bottom=.13, top=.84, wspace=.35)
-    for extension in ['pdf','png']:
-        fig.savefig(folder / f'overnight_charging.{extension}', facecolor='white', dpi=220,
-                    bbox_inches='tight', pad_inches=.03)
-    plt.close(fig)
-
-
 def generate(base, out):
     pairs = paired_results(base)
     if pairs is None:
@@ -97,15 +61,6 @@ def generate(base, out):
     require(no_rest_charging is not False, 'An overnight-disabled schedule contains charging during rest')
     pairs.to_csv(out / 'tables/overnight_pairs.csv', index=False)
     stats.to_csv(out / 'tables/overnight_summary.csv', index=False)
-    plot_comparison(stats, out / 'figures')
-    caption = ('Effect of allowing charging during daily rests on base-case partial-charging schedules. '
-        'Bars and labels show mean route-time penalties relative to the same diesel reference. '
-        'Each enabled--disabled comparison uses the same routes and settings. '
-        'Charging during breaks is permitted in both cases, and mandatory daily rests are retained.')
-    (out / 'latex/overnight_charging.tex').write_text('\n'.join([
-        r'\begin{figure}[htbp]\centering',
-        r'\includegraphics[width=\linewidth]{figures/conditions/overnight_charging.pdf}',
-        r'\caption{' + caption + '}', r'\label{fig:overnight_charging}', r'\end{figure}', '']), encoding='utf-8')
     lines = [r'\begin{table}[htbp]\centering',
         r'\caption{Effect of disabling charging during daily rests. Penalties are relative to diesel; added time is disabled minus enabled.}',
         r'\label{tab:overnight_charging}', r'\small', r'\begin{tabular}{@{}lrrrr@{}}\toprule',

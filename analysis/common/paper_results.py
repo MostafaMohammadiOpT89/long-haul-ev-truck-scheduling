@@ -46,8 +46,33 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def detail_summary():
+    """Recover the summary columns from the checked-in per-job detail export."""
+    from analysis.common.schedules import ALIASES
+    rows = []
+    with (SOURCE.parent / "details.jsonl").open(encoding="utf-8-sig") as stream:
+        for line in stream:
+            record = json.loads(line)
+            row = {k: v for k, v in record["result"].items() if not isinstance(v, (list, dict))}
+            for key, alias in ALIASES.items():
+                if row.get(key) is None and alias in row:
+                    row[key] = row[alias]
+            for key, value in record["metrics"].items():
+                if value is not None or key not in row:
+                    row[key] = value
+            row.update(record["configuration"])
+            for key in ("paper_cohort", "policy_label", "source_run", "source_file", "summary_row_index"):
+                row[key] = record[key]
+            rows.append(row)
+    frame = pd.DataFrame(rows).sort_values("summary_row_index").reset_index(drop=True)
+    require(frame.summary_row_index.tolist() == list(range(len(frame))), "Invalid detail export indices")
+    return frame
+
+
 def load_summary(source=SOURCE, json_source=JSON_SOURCE):
     """Normalize names, retaining original job/solver metadata and unknown statuses."""
+    if source == SOURCE and json_source == JSON_SOURCE and not source.exists() and not json_source.exists():
+        return normalize_summary(detail_summary())
     raw = pd.read_csv(source)
     payload = json.loads(json_source.read_text(encoding="utf-8"))
     mirror = pd.DataFrame(payload["rows"]).fillna(np.nan)
@@ -152,9 +177,10 @@ def input_audit(frame):
     coverage = frame.groupby(groups, dropna=False).agg(
         records=("instance_id", "size"), instances=("instance_id", "nunique"),
         feasible_reported=("feasible_reported", "sum")).reset_index()
-    return dict(source=str(SOURCE.relative_to(ROOT)), source_sha256=sha(SOURCE),
-                json_source_sha256=sha(JSON_SOURCE), membership_sha256=sha(MEMBERS),
-                rows=len(frame), instances=frame.instance_id.nunique(), csv_json_agree=True,
+    source = SOURCE if SOURCE.exists() else DETAILS
+    return dict(source=str(source.relative_to(ROOT)), source_sha256=sha(source),
+                json_source_sha256=sha(JSON_SOURCE) if JSON_SOURCE.exists() else None, membership_sha256=sha(MEMBERS),
+                rows=len(frame), instances=frame.instance_id.nunique(), csv_json_agree=True if SOURCE.exists() else None,
                 base_settings=dict(zip(PARAMETERS, BASE)), configurations=coverage.to_dict("records"),
                 heuristic_horizons_hours=sorted(frame.loc[frame.policy.eq("driver_heuristic"), "t_sync_hours"].dropna().unique().tolist()),
                 heuristic_horizons_by_policy=horizons,

@@ -1,13 +1,6 @@
-"""Plot benchmark routes in visit order, using cumulative distance in kilometres.
-
-Use --paper for the manuscript panels and the one-page overview of the paper cohort.
-The default command exports individual benchmark plots and the six-route overview.
-"""
 from __future__ import annotations
 
-import argparse
 import csv
-import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -20,11 +13,9 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator, StrMethodFormatter
 
 from common.paths import BENCHMARK, ROOT as REPO_ROOT
-from analysis.common.inputs import ANALYSIS_OUTPUT
+from analysis.paper_figures.paths import FIGURES
 
 ROOT = BENCHMARK
-OUT_DIR = ANALYSIS_OUTPUT / "instance_visualization"
-PAPER_FIGURES = REPO_ROOT / "manuscript/synch_paper_latex/figures"
 PAPER_MEMBERS = REPO_ROOT / "instances/PAPER_INSTANCE_SET_43.txt"
 REPRESENTATIVE = ("short_cl2_cu3_Balanced", "med_cl3_cu13_Balanced", "med_cl3_cu13_Unbalanced")
 CS_INTERVAL_KM = 60.0
@@ -153,34 +144,6 @@ def cluster_color(k: int) -> str:
     return COLORS[k % len(COLORS)]
 
 
-def discover_instance_ids() -> list[str]:
-    ids: list[str] = []
-    for diag in sorted(ROOT.glob("*/*_Diagnostics.csv")):
-        folder = diag.parent.name
-        if folder == OUT_DIR.name:
-            continue
-        if diag.name != f"{folder}_Diagnostics.csv":
-            continue
-        ids.append(folder)
-    return ids
-
-
-def titles_for_instance(instance_id: str) -> tuple[str, str]:
-    m = re.match(
-        r"^(short|med|long)_cl(\d+)_cu(\d+)(?:_(Balanced|Unbalanced))?$",
-        instance_id,
-    )
-    if m:
-        h, n_cl, n_cu, bal = m.groups()
-        horizon = {"short": "Short horizon", "med": "Medium horizon", "long": "Long horizon"}[h]
-        line2 = f"{n_cl} clusters, {n_cu} customers"
-        if bal:
-            line2 += f" · {bal}"
-        return horizon, line2
-    line1 = instance_id.replace("_", " ")
-    return line1, ""
-
-
 def leg_distance(dist: dict[tuple[str, str], float], a: str, b: str) -> float:
     if (a, b) in dist:
         return dist[(a, b)]
@@ -260,27 +223,6 @@ def linear_x_positions(leg_lengths: list[float]) -> list[float]:
     return xs
 
 
-def figure_size(*, overview: bool = False) -> tuple[float, float]:
-    if overview:
-        return (12.0, 4.6)
-    return (11.0, 1.9)
-
-
-def save_figure(fig: plt.Figure, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    suffix = path.suffix
-    format_name = suffix.lstrip(".") or None
-    temp_path = path.with_suffix(suffix + ".tmp")
-    fig.savefig(temp_path, format=format_name, bbox_inches="tight", pad_inches=0.02)
-    try:
-        temp_path.replace(path)
-    except PermissionError as exc:
-        temp_path.unlink(missing_ok=True)
-        raise PermissionError(
-            f"Unable to write {path}. Close any open PDF/image viewer or editor that may be locking the file, then rerun."
-        ) from exc
-
-
 def cluster_spans(sequence: list[SeqNode], xs: list[float]) -> list[tuple[int, int, int, float, float]]:
     """Return one span per cluster, from its first to its last customer.
 
@@ -301,156 +243,6 @@ def cluster_spans(sequence: list[SeqNode], xs: list[float]) -> list[tuple[int, i
     return spans
 
 
-def customer_label_offsets(
-    sequence: list[SeqNode],
-    xs: list[float],
-    total_km: float,
-) -> dict[int, tuple[float, float]]:
-    """Fan out labels in point space when customers are visually cramped on the path."""
-    cust_idx = [i for i, n in enumerate(sequence) if n.kind == NodeKind.CUSTOMER]
-    if not cust_idx:
-        return {}
-
-    close_gap = max(0.025 * total_km, 35.0)
-    groups: list[list[int]] = []
-    current = [cust_idx[0]]
-    for idx in cust_idx[1:]:
-        if xs[idx] - xs[current[-1]] < close_gap:
-            current.append(idx)
-        else:
-            groups.append(current)
-            current = [idx]
-    groups.append(current)
-
-    offsets: dict[int, tuple[float, float]] = {}
-    for group in groups:
-        if len(group) == 1:
-            offsets[group[0]] = (0.0, LABEL_Y_OFFSET_PT)
-            continue
-        for j, i in enumerate(group):
-            dx = (j - (len(group) - 1) / 2.0) * 30.0
-            dy = LABEL_Y_OFFSET_PT + (5.0 if j % 2 else 0.0)
-            offsets[i] = (dx, dy)
-    return offsets
-
-
-
-
-def node_label(node: SeqNode) -> str:
-    if node.kind == NodeKind.ORIGIN:
-        return r"$o$"
-    if node.kind == NodeKind.DESTINATION:
-        return r"$d$"
-    if node.kind == NodeKind.CUSTOMER and node.cust_index is not None:
-        return rf"$c_{{{node.cust_index}}}$"
-    return node.name
-
-
-def node_caption(node: SeqNode) -> str | None:
-    if node.kind == NodeKind.ORIGIN:
-        return "origin"
-    if node.kind == NodeKind.DESTINATION:
-        return "destination"
-    return None
-
-
-def plot_one_instance(
-    ax: plt.Axes,
-    instance_folder: str,
-    title_line1: str,
-    title_line2: str,
-    *,
-    annotate_customers: bool = True,
-    show_legend: bool = True,
-    marker_size: float | None = None,
-) -> None:
-    sequence, xs = load_route(instance_folder)
-    total_km = xs[-1]
-
-    customers = [n for n in sequence if n.kind == NodeKind.CUSTOMER]
-    n_cust = len(customers)
-    n_nodes = len(sequence)
-    ms_cust = marker_size if marker_size is not None else max(100.0, min(220.0, 1200.0 / max(n_cust, 1)))
-    ms_station = max(30.0, ms_cust * 0.30)
-
-    for cluster, _i0, _i1, x_min, x_max in cluster_spans(sequence, xs):
-        pad = max(0.01 * total_km, 8.0)
-        ax.add_patch(
-            Rectangle(
-                (x_min - pad, -0.075),
-                (x_max - x_min) + 2 * pad,
-                0.15,
-                facecolor=cluster_color(cluster),
-                edgecolor="none",
-                alpha=0.12,
-                zorder=0,
-            )
-        )
-    ax.plot([0, total_km], [ROUTE_Y, ROUTE_Y], color=ROUTE_COLOR, linewidth=1.3, zorder=2)
-
-    for i, (node, x) in enumerate(zip(sequence, xs)):
-        y = ROUTE_Y
-        if node.kind in (NodeKind.ORIGIN, NodeKind.DESTINATION):
-            # A text-sized box keeps the endpoint symbol fully inside.
-            ax.text(
-                x, y, node_label(node), ha="center", va="center", fontsize=12, zorder=6,
-                bbox=dict(
-                    boxstyle="square,pad=0.28",
-                    facecolor=ORIGIN_DEST_FACE,
-                    edgecolor=ORIGIN_DEST_EDGE,
-                    linewidth=1.0,
-                ),
-            )
-        elif node.kind == NodeKind.CUSTOMER:
-            k = node.cluster_idx if node.cluster_idx is not None else 0
-            ax.scatter(
-                [x],
-                [y],
-                s=ms_cust,
-                marker="o",
-                facecolor=cluster_color(k),
-                edgecolors=CUSTOMER_EDGE,
-                linewidths=0.9,
-                alpha=0.95,
-                zorder=5,
-            )
-        else:
-            ax.scatter(
-                [x],
-                [y],
-                s=ms_station,
-                marker="s",
-                facecolor=STATION_FACE,
-                edgecolors=STATION_EDGE,
-                linewidths=0.7,
-                zorder=4,
-            )
-
-    # Endpoint labels extend beyond their data coordinates; reserve enough room
-    # to prevent clipping at both edges of the axes.
-    pad_x = max(12.0, 0.012 * total_km)
-    ax.set_xlim(-pad_x, total_km + pad_x)
-    ax.set_ylim(-0.10, 0.17)
-    ax.margins(x=0)
-    ax.set_xlabel("")
-    ax.set_ylabel("")
-    ax.set_yticks([])
-    ax.grid(True, axis="x", linestyle=(0, (2, 4)), alpha=0.35)
-    ax.set_axisbelow(True)
-    # The manuscript caption identifies the instance; omit the in-figure title and frame.
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    ax.tick_params(axis="x", length=0, pad=3)
-    ax.text(
-        1.005, -0.105, r"$\longrightarrow\ \mathrm{km}$",
-        transform=ax.transAxes, ha="left", va="center", fontsize=13,
-        clip_on=False,
-    )
-
-    if show_legend:
-        marker_legend(ax, loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=12)
-
-
 def marker_legend(parent, *, fontsize, **placement):
     def symbol(shape, face, edge, size):
         return Line2D([], [], linestyle="none", marker=shape, markersize=size,
@@ -465,15 +257,6 @@ def marker_legend(parent, *, fontsize, **placement):
                          handler_map={tuple: HandlerTuple(ndivide=None, pad=0.13)}, ncol=3,
                          frameon=False, handlelength=2.25, handletextpad=0.45,
                          columnspacing=1.5, fontsize=fontsize, **placement)
-
-
-def save_standalone_legend(folder: Path = OUT_DIR) -> None:
-    fig = plt.figure(figsize=(11, 0.34))
-    marker_legend(fig, fontsize=14, loc="center")
-    # Preserve the panel width so legend type scales with the manuscript panels.
-    fig.add_axes([0, 0, 1, 1]).set_axis_off()
-    save_figure(fig, folder / "route_corridor_legend.pdf")
-    plt.close(fig)
 
 
 def draw_overview_row(ax, y, sequence, xs, band_pad):
@@ -541,123 +324,10 @@ def save_paper_overview(folder: Path) -> None:
                     ha="right", va="center", fontsize=7.6)
 
     fig.savefig(folder / "benchmark_routes.pdf")
-    fig.savefig(folder / "benchmark_routes.png", dpi=200)
     plt.close(fig)
 
-
-def save_compact_representatives() -> None:
-    """Three representative routes with left labels and one shared distance axis."""
-    routes = [(name, *load_route(name)) for name in REPRESENTATIVE]
-    longest = max(xs[-1] for _, _, xs in routes)
-    fig, ax = plt.subplots(figsize=(7.8, 2.15))
-    fig.subplots_adjust(left=0.31, right=0.985, top=0.77, bottom=0.24)
-    ax.set(xlim=(-15, longest + 25), ylim=(2.55, -0.55))
-    ax.set_yticks([])
-    ax.set_xlabel("Distance from origin (km)", fontsize=9, labelpad=5)
-    ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
-    ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
-    ax.tick_params(axis="x", labelsize=8, length=0, pad=4)
-    ax.grid(axis="x", color="#D8DEE0", linewidth=0.45, linestyle=(0, (2, 3)))
-    ax.set_axisbelow(True)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    for row, (name, sequence, xs) in enumerate(routes):
-        draw_overview_row(ax, row, sequence, xs, band_pad=longest * 0.004)
-        ax.text(-0.035, row, name, transform=ax.get_yaxis_transform(),
-                ha="right", va="center", fontsize=8.3)
-    marker_legend(fig, fontsize=8.5, loc="upper center", bbox_to_anchor=(0.52, 0.99))
-    for folder in (OUT_DIR, PAPER_FIGURES):
-        folder.mkdir(parents=True, exist_ok=True)
-        for suffix in ("pdf", "png"):
-            save_figure(fig, folder / f"representative_routes_compact.{suffix}")
-    plt.close(fig)
-
-
-def paper_figures() -> None:
-    PAPER_FIGURES.mkdir(parents=True, exist_ok=True)
-    mpl.rcParams["pdf.fonttype"] = 42
-    for name in REPRESENTATIVE:
-        fig, ax = plt.subplots(figsize=figure_size())
-        plot_one_instance(ax, name, *titles_for_instance(name), show_legend=False)
-        fig.subplots_adjust(left=0.055, right=0.995, bottom=0.34, top=0.96)
-        save_figure(fig, PAPER_FIGURES / f"route_corridor_{name}.pdf")
-        plt.close(fig)
-    save_standalone_legend(PAPER_FIGURES)
-    save_paper_overview(PAPER_FIGURES)
-    save_compact_representatives()
-
-    preview, axes = plt.subplots(len(REPRESENTATIVE), 1, figsize=(9.4, 4.0))
-    preview.subplots_adjust(left=0.025, right=0.92, top=0.99, bottom=0.23, hspace=1.20)
-    for letter, name, ax in zip("abc", REPRESENTATIVE, axes):
-        plot_one_instance(ax, name, *titles_for_instance(name), show_legend=False)
-        ax.text(0.5, -0.52, f"({letter})  {name}", transform=ax.transAxes, ha="center",
-                va="top", fontsize=11)
-    marker_legend(preview, loc="lower center", fontsize=11)
-    save_figure(preview, OUT_DIR / "representative_routes.png")
-    plt.close(preview)
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--paper", action="store_true", help="regenerate the manuscript route figures")
-    parser.add_argument("--representative-compact", action="store_true", help="export only the compact representative-route figure")
-    args = parser.parse_args()
-    setup_pub_style()
-    if args.representative_compact:
-        mpl.rcParams["pdf.fonttype"] = 42
-        save_compact_representatives()
-        return
-    if args.paper:
-        paper_figures()
-        return
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    all_ids = discover_instance_ids()
-    if not all_ids:
-        raise SystemExit(f"No *_Diagnostics.csv found under {ROOT}")
-
-    save_standalone_legend()
-
-    for folder in all_ids:
-        l1, l2 = titles_for_instance(folder)
-        diag = ROOT / folder / f"{folder}_Diagnostics.csv"
-        rows = read_diagnostics(diag)
-        n_cust = sum(
-            1
-            for r in rows
-            if r.node.startswith("Cust")
-            and r.position_km is not None
-            and r.cluster_idx is not None
-            and r.cluster_idx >= 0
-        )
-        annotate = n_cust <= 12
-        w, h = figure_size()
-        fig, ax = plt.subplots(figsize=(w, h))
-        plot_one_instance(ax, folder, l1, l2, annotate_customers=annotate, show_legend=False)
-        fig.subplots_adjust(left=0.055, right=0.995, bottom=0.34, top=0.96)
-        stem = f"route_corridor_{folder}"
-        save_figure(fig, OUT_DIR / f"{stem}.png")
-        save_figure(fig, OUT_DIR / f"{stem}.pdf")
-        plt.close(fig)
-
-    scenarios: list[tuple[str, str, str]] = [
-        ("short_cl3_cu4_Balanced", "Short horizon", "3 clusters, 4 customers · Balanced"),
-        ("short_cl3_cu4_Unbalanced", "Short horizon", "3 clusters, 4 customers · Unbalanced"),
-        ("med_cl3_cu4_Balanced", "Medium horizon", "3 clusters, 4 customers · Balanced"),
-        ("med_cl3_cu4_Unbalanced", "Medium horizon", "3 clusters, 4 customers · Unbalanced"),
-        ("long_cl3_cu4_Balanced", "Long horizon", "3 clusters, 4 customers · Balanced"),
-        ("long_cl3_cu4_Unbalanced", "Long horizon", "3 clusters, 4 customers · Unbalanced"),
-    ]
-
-    fig, axes = plt.subplots(2, 3, figsize=figure_size(overview=True), layout="constrained")
-    for ax, (folder, l1, l2) in zip(axes.ravel(), scenarios):
-        plot_one_instance(ax, folder, l1, l2, annotate_customers=False, show_legend=False, marker_size=90.0)
-    save_figure(fig, OUT_DIR / "route_corridor_overview_2x3.png")
-    save_figure(fig, OUT_DIR / "route_corridor_overview_2x3.pdf")
-    plt.close(fig)
-
-    print(f"Wrote {len(all_ids)} instance figures (+ overview) under: {OUT_DIR}")
 
 
 if __name__ == "__main__":
-    main()
+    setup_pub_style()
+    save_paper_overview(FIGURES / "conditions")

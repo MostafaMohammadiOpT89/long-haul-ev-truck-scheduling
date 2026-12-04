@@ -1,0 +1,26 @@
+% Preamble: \usepackage{graphicx,subcaption,xcolor}
+\begin{figure}[htbp]
+  \centering
+  {\footnotesize
+    \textcolor[HTML]{E5A34C}{\rule{1em}{.8em}}\, During breaks\quad
+    \textcolor[HTML]{A195B8}{\rule{1em}{.8em}}\, During daily rests\quad
+    \textcolor[HTML]{007A78}{\rule{1em}{.8em}}\, Outside breaks and daily rests\par}
+  \smallskip
+  \begin{subfigure}[t]{.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/conditions/charging-energy.pdf}
+    \caption{Share of charged energy.}
+    \label{fig:charge_split_energy}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/conditions/charging-stops.pdf}
+    \caption{Share of charging stops.}
+    \label{fig:charge_split_stops}
+  \end{subfigure}
+  \caption{Base-case charging by route class. Shares are calculated from totals
+    within each class. Energy delivered after a break or daily rest ends counts
+    as charging outside that period. The stop itself is counted once, according
+    to whether it overlaps a break, a daily rest, or neither.}
+  \label{fig:charge_split}
+\end{figure}

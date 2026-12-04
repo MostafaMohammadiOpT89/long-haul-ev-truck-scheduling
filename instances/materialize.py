@@ -33,7 +33,7 @@ def materialize(dataset, destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", choices=["benchmark_v1", "legacy_generator_variant"])
+    parser.add_argument("dataset", choices=["benchmark_v1"])
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
     print(f"Materialized {materialize(args.dataset, args.destination)} files")
