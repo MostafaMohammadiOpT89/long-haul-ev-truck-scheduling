@@ -25,7 +25,7 @@ class GeneratorTests(unittest.TestCase):
                         run_grid(args)
                     snapshots.append({p.relative_to(target).as_posix(): p.read_bytes()
                                       for p in target.rglob('*') if p.is_file()})
-                self.assertEqual(len(snapshots[0]), 227)
+                self.assertEqual(len(snapshots[0]), 217)
                 self.assertEqual(snapshots[0], snapshots[1])
         finally:
             random.setstate(state)

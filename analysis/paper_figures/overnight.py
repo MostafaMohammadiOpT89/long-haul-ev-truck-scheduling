@@ -3,9 +3,9 @@ import csv
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 folder = FIGURES / "conditions"
-source = ROOT / "analysis/conditions/tables/overnight_summary.csv"
+source = TABLES / "conditions/tables/overnight_summary.csv"
 with source.open(newline="") as stream:
     rows = {r["route_class"]: r for r in csv.DictReader(stream)}
 c = Canvas(str(folder / "overnight_charging.pdf"), pagesize=(425, 162))

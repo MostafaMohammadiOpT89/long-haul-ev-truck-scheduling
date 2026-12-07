@@ -1,10 +1,10 @@
 """Render the overlap-policy sweep using the same instances at every horizon."""
 import pandas as pd
 import matplotlib.pyplot as plt
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 from analysis.simple_rules.run import draw_horizons
 
-pairs = pd.read_csv(ROOT / "analysis/simple_rules/tables/paired_routes.csv")
+pairs = pd.read_csv(TABLES / "simple_rules/tables/paired_routes.csv")
 selected = pairs[pairs.charging_policy.eq("overlap") & pairs.valid]
 sweep = selected.pivot(index="instance_id", columns=["t_sync_hours", "charging_policy"], values="gap").dropna()
 with plt.rc_context({"font.family":"serif", "font.serif":["Times New Roman","Liberation Serif","DejaVu Serif"],

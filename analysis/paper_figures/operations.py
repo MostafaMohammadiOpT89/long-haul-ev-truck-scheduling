@@ -4,17 +4,17 @@ import json
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 OUT = FIGURES / "conditions"
 EXAMPLES = {
     "short_cl2_cu4_Balanced": "(i) Charging fits within the diesel schedule",
     "short_cl2_cu5_Balanced": "(ii) An additional break fully covers charging",
     "med_cl3_cu11_Balanced": "(iii) An additional break and a separate charging stop",
 }
-with (ROOT / "analysis/conditions/tables/charging_events.csv").open() as f:
+with (TABLES / "conditions/tables/charging_events.csv").open() as f:
     charges = list(csv.DictReader(f))
 records = {}
-with (ROOT / "output/runs/details.jsonl").open(encoding="utf-8-sig") as f:
+with (DETAILS).open(encoding="utf-8-sig") as f:
     for line in f:
         r = json.loads(line)
         key = (r["configuration"]["instance_id"], r["policy_label"])

@@ -2,9 +2,9 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 from analysis.conditions.run import KEYS, PARAMETERS, shared_limit, draw_sensitivity
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 
-stats = pd.read_csv(ROOT / "analysis/conditions/tables/sensitivity.csv")
+stats = pd.read_csv(TABLES / "conditions/tables/sensitivity.csv")
 limits = shared_limit(stats)
 folder = FIGURES / "conditions"
 plt.rcParams.update({"font.family": "DejaVu Serif", "font.size": 10, "text.color": "#24333A",

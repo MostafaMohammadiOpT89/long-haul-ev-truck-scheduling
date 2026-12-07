@@ -4,12 +4,12 @@ from math import isclose
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 out = FIGURES / "charging_policy"
 instance = "long_cl3_cu12_Balanced"
 profiles = {}
 arrivals = {}
-with (ROOT/"output/runs/details.jsonl").open(encoding="utf-8") as source:
+with (DETAILS).open(encoding="utf-8") as source:
     for line in source:
         row = json.loads(line)
         mode = row["policy_label"]

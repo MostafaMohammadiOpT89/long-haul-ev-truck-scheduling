@@ -1,34 +1,18 @@
-"""Create a flat CSV summary from canonical JSONL results."""
+"""Regenerate the lossless CSV/JSON pair from a combined JSON result file."""
 import argparse
-import csv
-import json
 from pathlib import Path
+from experiments.results import read_records, write_pair
 
 
 def export_results(run_dir):
-    run_dir = Path(run_dir)
-    with (run_dir / "results.jsonl").open(encoding="utf-8") as stream:
-        rows = [json.loads(line) for line in stream if line.strip()]
-    # Full timelines and decision logs remain in the canonical file.
-    fields = sorted({key for row in rows for key, value in row.items()
-                     if not isinstance(value, (list, dict))})
-    out = run_dir / "exports" / "results.csv"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({key: row.get(key) if not isinstance(row.get(key), (list, dict)) else ""
-                             for key in fields})
-    return out
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_dir", type=Path)
-    args = parser.parse_args()
-    print(export_results(args.run_dir))
+    folder = Path(run_dir)
+    write_pair(folder / "results", read_records(folder))
+    for path in sorted((folder / "runs").glob("*/result.json")):
+        write_pair(path.with_suffix(""), read_records(path))
+    return folder / "results.csv"
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dir", type=Path)
+    print(export_results(parser.parse_args().run_dir))

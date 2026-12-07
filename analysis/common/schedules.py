@@ -6,9 +6,9 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from analysis.common.paper_results import ROOT, SOURCE, JSON_SOURCE, load_summary, require
+from analysis.common.paper_results import ROOT, SOURCE, JSON_SOURCE, RESULTS, load_summary, require
 
-DETAILS = ROOT / "output/runs/details.jsonl"
+DETAILS = RESULTS / "details.jsonl"
 TOL = 1e-5
 ALIASES = {
     "total_route_time_hours": "total_time", "computation_time_seconds": "computation_time",

@@ -45,7 +45,11 @@ class Arc:
 
 
 class Network:
-	def __init__(self, filepath, cityArcs):
+	def __init__(self, filepath, cityArcs, *, charging_policy="partial", rest_charge_sync=True):
+		if charging_policy not in {"partial", "full"}:
+			raise ValueError(f"Unknown charging policy: {charging_policy}")
+		self.charging_policy = charging_policy
+		self.rest_charge_sync = rest_charge_sync
 		self.filepath = filepath
 		self.cityArcs = cityArcs
 		self.nodes = {}  # To store node data, including the depot
@@ -694,7 +698,22 @@ class Network:
 				return True
 			return cs_service_time > 0 and abs(er - cs_service_time) < 1e-9
 
-		if _rest_sync_elapsed_r(label.elapsed_R):
+		at_rest = _rest_sync_elapsed_r(label.elapsed_R)
+		if self.charging_policy == "full":
+			# Derive full charging from the same network/REFs as partial charging.
+			# The interval representation is retained; both ends depart fully charged.
+			sync_window_type = "rest" if at_rest and self.rest_charge_sync else (
+				"break" if label.drive_B == 0 and not at_rest else None)
+			sync_window_hours = {"rest": minTimeRest, "break": minTimeBreak, None: 0.0}[sync_window_type]
+			added_time_min = max(0.0, full_time_needed_min - sync_window_hours)
+			added_time_max = max(0.0, full_time_needed_max - sync_window_hours)
+			sync_tag = "unsync" if sync_window_type is None else sync_window_type + "_sync"
+			if sync_window_type == "break" and added_time_min > 0:
+				sync_fraction_break = min(1.0, minTimeBreak / full_time_needed_min)
+				sync_tag = f"break_partial_sync|{sync_fraction_break:.6f}"
+			label.remainingBattery_min = label.remainingBattery_max = label.batteryCapacity
+			label.reqRT_min = label.reqRT_max = 0.0
+		elif at_rest and self.rest_charge_sync:
 			sync_tag = "rest_sync"
 			# Fully recharge within synchronization window; no extra time accounted here
 			label.remainingBattery_min = label.batteryCapacity
@@ -707,7 +726,7 @@ class Network:
 			sync_window_type = "rest"
 			sync_window_hours = float(minTimeRest)
 		# Case 2: At a break start (drive_B == 0)
-		elif label.drive_B == 0:
+		elif label.drive_B == 0 and not at_rest:
 			full_time_min = time_to_full_from(label.remainingBattery_min)
 			full_time_max = time_to_full_from(label.remainingBattery_max)
 #			if full_time_min >= minTimeBreak or full_time_max >= minTimeBreak:
@@ -801,7 +820,9 @@ class Network:
 		# because time_min is not modified elsewhere in this routine before this block).
 		elapsed_delta_min = added_time_min
 		elapsed_delta_max = added_time_max  # reserved for a future max-branch HoS treatment
-		label.elapsed_R = 0 if _rest_sync_elapsed_r(label.elapsed_R) else label.elapsed_R + elapsed_delta_min
+		# Uncovered charging after a rest consumes working time too. In particular,
+		# disabling overnight charging must not reset this clock or borrow a break.
+		label.elapsed_R += elapsed_delta_min
 		label.elapsed_B = (
 			0 if (cs_service_time > 0 and abs(label.elapsed_B - cs_service_time) < 1e-9)
 			else label.elapsed_B + elapsed_delta_min

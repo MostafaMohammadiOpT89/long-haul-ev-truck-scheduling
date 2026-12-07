@@ -935,7 +935,7 @@ def run_grid(args: argparse.Namespace) -> None:
         # Short route class
         ("short", 1, "Few", [2, 3]),    # Short, 1 cluster, Few (1–3): 2, 3
         ("short", 1, "Medium", [4, 5]),    # Short, 1 cluster, Medium (4–5): 4, 5
-        ("short", 2, "Few", [3, 2]),    # Short, 2 clusters, Few (1–3): 3, 2
+        ("short", 2, "Few", [3]),       # Paper cohort retains only this balanced short route.
         ("short", 2, "Medium", [5, 4]),    # Short, 2 clusters, Medium (4–5): 5, 4
         ("short", 3, "Few", [3, 4]),    # Short, 3 clusters, Few (1–3): 3, 2
         ("short", 3, "Medium", [5, 4]),    # Short, 3 clusters, Medium (4–5): 5, 4
@@ -993,7 +993,7 @@ def run_grid(args: argparse.Namespace) -> None:
             generate_instance(spec, args.out, rng)
 
         # Optional extra unbalanced variant (use the second total by default)
-        if getattr(args, "add_unbalanced_variant", False):
+        if getattr(args, "add_unbalanced_variant", False) and len(variants) > 1:
             n_unbalanced = variants[-1]
             spec = RouteSpec(
                 route_class=route_class,

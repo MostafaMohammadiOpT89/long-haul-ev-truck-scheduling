@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 
 from common.paths import ROOT
+from common.hashing import input_sha256
 
 
 def materialize(dataset, destination):
@@ -19,7 +20,7 @@ def materialize(dataset, destination):
     # Verify all source files before creating anything.
     for row in rows:
         source = ROOT / row["path"]
-        if hashlib.sha256(source.read_bytes()).hexdigest() != row["sha256"]:
+        if input_sha256(source) != row["sha256"]:
             raise ValueError(f"Dataset source changed: {source}")
         if not (destination / row["logical_path"]).resolve().is_relative_to(destination):
             raise ValueError("Invalid logical dataset path")

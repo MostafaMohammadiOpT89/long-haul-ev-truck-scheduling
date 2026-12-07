@@ -34,7 +34,7 @@ def load_instance_matrices(instance_path: str):
 
 
 
-def run_algorithm_with_profiling(net: network.Network) -> Tuple[list, int, int, Counter]:
+def run_algorithm_with_profiling(net: network.Network, time_limit_seconds=None):
     """Partial-recharge labeling algorithm runner (mirrors enhanced_main.py)."""
     networkArcs = net.paraArcs
     U = []
@@ -43,8 +43,7 @@ def run_algorithm_with_profiling(net: network.Network) -> Tuple[list, int, int, 
     dominatedCounter = 0
     labelCounter = 0
     infeasibleReasons: Counter = Counter()
-    maxRuntime = 3000 * 60
-    startTime = time.time()
+    startTime = time.monotonic()
 
     startLabel = label.Label(net._getDepot(), batteryCapacity=net.batteryCap)
     import heapq
@@ -52,7 +51,7 @@ def run_algorithm_with_profiling(net: network.Network) -> Tuple[list, int, int, 
     heapq.heappush(U, (startLabel.time_min, startLabel))
     labelCounter += 1
 
-    while U and (time.time() - startTime) <= maxRuntime:
+    while U and (time_limit_seconds is None or time.monotonic() - startTime <= time_limit_seconds):
         _, L = heapq.heappop(U)
         currentNode = L.detailedPath[-1]
         currentNodeArcs = {arc: data for arc, data in networkArcs.items() if currentNode == arc[0] and currentNode != arc[1]}
@@ -82,7 +81,7 @@ def run_algorithm_with_profiling(net: network.Network) -> Tuple[list, int, int, 
                 P.append(labels_only[i])
             heapq.heapify(U)
 
-    return P, labelCounter, dominatedCounter, infeasibleReasons
+    return P, labelCounter, dominatedCounter, infeasibleReasons, not bool(U)
 
 
 def run_labeling_one(
@@ -92,13 +91,17 @@ def run_labeling_one(
     distance_per_cs: float,
     battery_cap: float,
     charging_power: float,
+    charging_policy: str = "partial",
+    rest_charge_sync: bool = True,
+    time_limit_seconds=None,
 ) -> Dict[str, Any]:
     citiesArcs = load_instance_matrices(instance_path)
 
     network.setGlobalParams(consumption, distance_per_cs, battery_cap, charging_power)
     isFeasible.setGlobalParams(battery_cap)
 
-    net = network.Network(instance_path, citiesArcs)
+    net = network.Network(instance_path, citiesArcs, charging_policy=charging_policy,
+                          rest_charge_sync=rest_charge_sync)
     net.parse()
 
     nCityNodes = net._getCityNodesCount()
@@ -108,7 +111,7 @@ def run_labeling_one(
     bestTime = float("inf")
 
     with cProfile.Profile() as profile:
-        labelingAlgo, labelsGenerated, labelsDominated, infeasibleReasons = run_algorithm_with_profiling(net)
+        labelingAlgo, labelsGenerated, labelsDominated, infeasibleReasons, completed = run_algorithm_with_profiling(net, time_limit_seconds)
 
         for l in labelingAlgo:
             if all(city in l.path for city in cityNodesList):
@@ -139,10 +142,14 @@ def run_labeling_one(
         totalTime=total_time,
         cityNodesCount=nCityNodes,
     )
-    return result.to_dict()
+    row = result.to_dict()
+    row.update(charging_policy=charging_policy, rest_charge_sync=rest_charge_sync,
+               cs_service_time_h=0.0, timed_out=not completed,
+               termination_status="completed" if completed else "timeout")
+    return row
 
 
-def main() -> int:
+def main(default_policy="partial") -> int:
     # Capture invocation cwd so we can resolve relative instance paths robustly
     invocation_cwd = os.getcwd()
     # Ensure all relative files (matrices, etc.) resolve as expected
@@ -156,6 +163,9 @@ def main() -> int:
     parser.add_argument("--distance_per_cs", type=float, required=True)
     parser.add_argument("--battery_cap", type=float, required=True)
     parser.add_argument("--charging_power", type=float, required=True)
+    parser.add_argument("--charging_policy", choices=["partial", "full"], default=default_policy)
+    parser.add_argument("--rest_charge_sync", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--time_limit_seconds", type=float)
     args = parser.parse_args()
 
     instance_path = args.instance_path
@@ -172,6 +182,9 @@ def main() -> int:
         distance_per_cs=args.distance_per_cs,
         battery_cap=args.battery_cap,
         charging_power=args.charging_power,
+        charging_policy=args.charging_policy,
+        rest_charge_sync=args.rest_charge_sync,
+        time_limit_seconds=args.time_limit_seconds,
     )
 
     print(json.dumps(result))

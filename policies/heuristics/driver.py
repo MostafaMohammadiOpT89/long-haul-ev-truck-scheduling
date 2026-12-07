@@ -41,7 +41,7 @@ Everything the heuristic decides is written to `decision_log` so a schedule can 
 step by step. `validate_schedule()` replays an activity timeline and verifies all HoS and
 battery constraints independently of the construction code.
 
-Run experiments with python -m experiments.run --preset paper_base --algorithms driver_heuristic.
+Run experiments with python main.py --method heuristic_overlap.
 """
 
 from __future__ import annotations
@@ -776,4 +776,4 @@ def discover_instances(instances_dir: str = "instances") -> List[Tuple[str, str]
 
 
 if __name__ == "__main__":
-    raise SystemExit("Use python -m experiments.run --preset paper_base --algorithms driver_heuristic")
+    raise SystemExit("Use python main.py --method heuristic_overlap")

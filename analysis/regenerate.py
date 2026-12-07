@@ -9,8 +9,13 @@ from analysis.paper_figures.paths import FIGURES
 def main():
     mpl.use("Agg")
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--results", type=Path, help="New combined batch: refresh tables and build figures in that batch")
     parser.add_argument("--plots-only", action="store_true", help="skip the two TeX illustrations")
     args = parser.parse_args()
+    if args.results:
+        from experiments.analyse import analyse
+        analyse(args.results, plots_only=args.plots_only)
+        return
     for section in ("conditions", "charging_policy", "simple_rules"):
         (FIGURES / section).mkdir(parents=True, exist_ok=True)
     for name in ("instance_visualization", *("paper_figures." + module for module in

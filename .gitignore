@@ -22,3 +22,4 @@ output/backups/
 !output/runs/README.md
 
 output/execution_catalog/
+experiments/plans/

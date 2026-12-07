@@ -9,14 +9,16 @@ import numpy as np
 import pandas as pd
 
 from common.paths import ROOT
+from main_parameter_settings import BASE_SCENARIO, SENSITIVITY_VALUES, SYNCHRONIZATION_HORIZONS_HOURS
 
-SOURCE = ROOT / "output/runs/results.csv"
+RESULTS = Path(os.environ.get("EV_TRUCK_RESULTS", str(ROOT / "output/runs"))).resolve()
+SOURCE = RESULTS / "results.csv"
 JSON_SOURCE = SOURCE.with_suffix(".json")
 MEMBERS = ROOT / "instances/PAPER_INSTANCE_SET_43.txt"
 OUTPUT = Path(os.environ.get("EV_TRUCK_ANALYSIS_OUTPUT", str(ROOT / "analysis")))
 PARAMETERS = ("battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km")
-BASE = (500., 350., 60., 1.49)
-SENSITIVITIES = ((300., 750., 1000.), (500., 1000.), (40., 80., 100.), (1.12, 2.08))
+BASE = tuple(BASE_SCENARIO[name] for name in PARAMETERS)
+SENSITIVITIES = tuple(tuple(SENSITIVITY_VALUES[name]) for name in PARAMETERS)
 PARAMETER_COLUMNS = ("job_battery_cap", "job_charging_power", "job_distance_per_cs", "job_consumption")
 POLICIES = {
     "diesel_lb": ("partial_labeling", "partial", "diesel_proxy"),
@@ -29,6 +31,13 @@ POLICIES = {
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def display_path(path):
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
 
 
 def configurations():
@@ -64,7 +73,7 @@ def detail_summary():
             for key in ("paper_cohort", "policy_label", "source_run", "source_file", "summary_row_index"):
                 row[key] = record[key]
             rows.append(row)
-    frame = pd.DataFrame(rows).sort_values("summary_row_index").reset_index(drop=True)
+    frame = pd.DataFrame(rows).fillna(np.nan).infer_objects().sort_values("summary_row_index").reset_index(drop=True)
     require(frame.summary_row_index.tolist() == list(range(len(frame))), "Invalid detail export indices")
     return frame
 
@@ -165,7 +174,7 @@ def input_audit(frame):
         pending.append("Matched base-case runs with rest_charge_sync=false")
     horizons = {}
     optional_backup_data = []
-    expected_hours = [0., .25, .5, .75, 1., 1.25, 1.5, 2.]
+    expected_hours = SYNCHRONIZATION_HORIZONS_HOURS
     for policy in ["full", "overlap"]:
         driver = base[base.policy.eq("driver_heuristic") & base.charging_policy.eq(policy) & base.rest_charge_sync.eq(True)]
         horizons[policy] = sorted(driver.t_sync_hours.dropna().unique().tolist())
@@ -178,7 +187,7 @@ def input_audit(frame):
         records=("instance_id", "size"), instances=("instance_id", "nunique"),
         feasible_reported=("feasible_reported", "sum")).reset_index()
     source = SOURCE if SOURCE.exists() else DETAILS
-    return dict(source=str(source.relative_to(ROOT)), source_sha256=sha(source),
+    return dict(source=display_path(source), source_sha256=sha(source),
                 json_source_sha256=sha(JSON_SOURCE) if JSON_SOURCE.exists() else None, membership_sha256=sha(MEMBERS),
                 rows=len(frame), instances=frame.instance_id.nunique(), csv_json_agree=True if SOURCE.exists() else None,
                 base_settings=dict(zip(PARAMETERS, BASE)), configurations=coverage.to_dict("records"),
@@ -186,7 +195,7 @@ def input_audit(frame):
                 heuristic_horizons_by_policy=horizons,
                 overnight_disabled_records=int(frame.rest_charge_sync.eq(False).sum()),
                 detail_records=len(details),
-                details_source=str(DETAILS.relative_to(ROOT)) if details else None,
+                details_source=display_path(DETAILS) if details else None,
                 details_sha256=sha(DETAILS) if details else None,
                 validated_electric_schedules=sum(r["policy_label"] != "diesel_lb" for r in details.values()),
                 solver_algorithms=frame.groupby("policy_label").solver_algorithm.unique().apply(list).to_dict(),
@@ -195,7 +204,8 @@ def input_audit(frame):
                 timeout_status_missing=int(frame.timed_out.isna().sum()),
                 pending=pending,
                 optional_backup_data=optional_backup_data,
-                limitations=["No saved search-completion certificate or input/code hashes.",
+                limitations=(["No saved search-completion certificate or input/code hashes."]
+                             if RESULTS == (ROOT / "output/runs").resolve() else []) + [
                              "Full charging uses full_from_partial_labeling in this export.",
                              "Station-spacing scenarios need not use nested station locations.",
                              "Only one-at-a-time settings; no battery-power interaction grid."])

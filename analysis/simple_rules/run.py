@@ -8,11 +8,12 @@ import pandas as pd
 
 from analysis.conditions.data import CLASSES, MEMBERS, NAMES, at_base
 from analysis.common.paper_results import OUTPUT, load_summary
+from main_parameter_settings import BASE_SCENARIO
 
 
 OUT = OUTPUT / "simple_rules"
 FIG = OUT / "figures"
-BASE_HOURS = 1.0
+BASE_HOURS = BASE_SCENARIO["t_sync_hours"]
 POLICIES = ["full", "overlap"]
 LABEL = {"full": "Full-charge heuristic", "overlap": "Driver-inspired heuristic"}
 COLOR = {"full": "#B06C32", "overlap": "#007A78"}

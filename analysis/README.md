@@ -1,5 +1,14 @@
 # Paper figures
 
+For a **new batch**, run `python -m analysis.regenerate --results output/executions/BATCH --plots-only`.
+This validates complete paper coverage, refreshes numerical tables, and writes
+tables/figures inside that batch. Missing or repeated configurations stop the build
+with an explicit coverage report. Use `python -m experiments.analyse BATCH --check-only`
+to check coverage without plotting. Small test batches use `validate_results.py`.
+
+The commands below regenerate figures from the **saved paper data**, without
+executing any scheduling experiments.
+
 From the repository root, install the project with `python -m pip install -e .` and make Tectonic available on your PATH. Run:
 
 ```sh

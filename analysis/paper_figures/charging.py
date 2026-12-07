@@ -3,7 +3,7 @@ import csv
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 
 COLORS = ("#E5A34C", "#A195B8", "#007A78")
 ROUTES = (("short", "Short"), ("med", "Medium"), ("long", "Long"))
@@ -47,7 +47,7 @@ def render_panel(rows, field, name):
     chart.save()
 
 if __name__ == "__main__":
-    with (ROOT / "analysis/conditions/tables/charge_split.csv").open(newline="", encoding="utf-8-sig") as source:
+    with (TABLES / "conditions/tables/charge_split.csv").open(newline="", encoding="utf-8-sig") as source:
         rows = {(r["route_class"], r["context"]): r for r in csv.DictReader(source)}
     render_panel(rows, "energy_share_pct", "charging-energy")
     render_panel(rows, "stop_share_pct", "charging-stops")

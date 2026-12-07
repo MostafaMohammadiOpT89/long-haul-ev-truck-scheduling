@@ -6,9 +6,9 @@ import numpy as np
 from reportlab.lib.colors import HexColor, white
 from reportlab.pdfgen.canvas import Canvas
 
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 folder = FIGURES / "charging_policy"
-tables = ROOT / "analysis/charging_policy/tables"
+tables = TABLES / "charging_policy/tables"
 with (tables / "paired_routes.csv").open(newline="") as source:
     rows = list(csv.DictReader(source))
 with (tables / "summary.csv").open(newline="") as source:

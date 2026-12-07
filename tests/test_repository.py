@@ -9,8 +9,9 @@ import unittest
 from dataclasses import asdict
 
 from common.paths import ROOT, BENCHMARK
-from experiments import run
-from experiments.cluster.create_jobs import _build_jobs
+from common.hashing import input_sha256
+from define_experiments import build_jobs
+from experiments.schema import paper_instances, validate_job
 from instances.materialize import materialize
 
 
@@ -20,41 +21,30 @@ class RepositoryTests(unittest.TestCase):
             rows = list(csv.DictReader(stream))
         for dataset in ("benchmark_v1",):
             subset = [r for r in rows if r["dataset"] == dataset]
-            self.assertEqual(len(subset), 227)
-            self.assertEqual(len({r["instance_id"] for r in subset if r["instance_id"]}), 45)
+            self.assertEqual(len(subset), 217)
+            self.assertEqual({r["instance_id"] for r in subset if r["instance_id"]}, set(paper_instances()))
             for row in subset:
-                self.assertEqual(hashlib.sha256((ROOT / row["path"]).read_bytes()).hexdigest(), row["sha256"], row["path"])
+                self.assertEqual(input_sha256(ROOT / row["path"]), row["sha256"], row["path"])
 
     def test_benchmark_dataset_can_be_reconstructed(self):
         with tempfile.TemporaryDirectory() as directory:
             destination = Path(directory) / "dataset"
-            self.assertEqual(materialize("benchmark_v1", destination), 227)
+            self.assertEqual(materialize("benchmark_v1", destination), 217)
             name = "short_cl1_cu2"
             self.assertEqual((destination / name / (name + "_DistanceMatrix.csv")).read_bytes(),
                                 (BENCHMARK / name / (name + "_DistanceMatrix.csv")).read_bytes())
 
-    def test_solver_imports_are_isolated(self):
+    def test_full_solver_derives_from_partial(self):
         full = importlib.import_module("policies.labeling.full_recharge.single_scenario_runner")
         partial = importlib.import_module("policies.labeling.partial_recharge.single_scenario_runner")
-        self.assertIsNot(full.network, partial.network)
-        self.assertIsNot(full.label, partial.label)
+        self.assertIs(full.shared_run, partial.run_labeling_one)
 
-    def test_local_and_cluster_enumeration_agree(self):
-        name, path = run._discover_instances(BENCHMARK)[0]
-        for preset_name in ("paper_base", "parameter_sweep", "driver_sync_sweep"):
-            preset = run.PRESETS[preset_name]
-            local = run._build_scenarios([(name, path)], [(name, path)], preset)
-            cluster = _build_jobs(preset, [(name, path, path)], True, frozenset(run.ALL_ALGORITHMS))
-            def normalize(record):
-                data = asdict(record)
-                data.pop("job_id", None)
-                data["tag"] = data.get("tag") or ""
-                for key in ("consumption", "distance_per_cs", "battery_cap", "charging_power", "safety_buffer_frac", "t_sync_hours"):
-                    if data.get(key) is not None:
-                        data[key] = float(data[key])
-                data["instance_path"] = str((ROOT / data["instance_path"]).resolve())
-                return json.dumps(data, sort_keys=True)
-            self.assertEqual(sorted(map(normalize, local)), sorted(map(normalize, cluster)), preset_name)
+    def test_paper_plan_has_unique_valid_jobs(self):
+        jobs = build_jobs()
+        self.assertEqual(len(jobs), 989)
+        self.assertEqual(len({j['run_id'] for j in jobs}), 989)
+        for job in jobs:
+            validate_job(job)
 
     def test_manuscript_contains_supporting_documents(self):
         manuscript = ROOT / "manuscript"

@@ -1,88 +1,40 @@
-> Historical cluster reference. Current commands and output paths are documented in [the repository README](../../README.md#cluster-execution).
+# Solstorm / distributed execution
 
-### Cluster workflow (Solstorm via SSH)
+Generate the plan with `python define_experiments.py`. Copy the checkout and plan
+to the shared filesystem and install the project in a cluster Python environment.
+Relative paths and input hashes make the plan portable from Windows to Linux.
+Keep the exact same plan on all nodes until execution and merging are complete.
+Plans are reusable definitions, not a queue whose entries are consumed.
 
-This folder provides a FOMO-style cluster distribution workflow for the **TDSPEVRP unified framework**.
-It is **self-contained** and does **not** depend on `FOMOsim-main` (you can delete that folder later).
+On nodes allocated to you, run disjoint shards with unique batch names:
 
-## Overview
-
-- **`create_jobs.py`**: generates one JSON job per scenario (instance × algorithm × parameter-combination).
-- **`run_all.sh`**: selects/reserves compute nodes and distributes jobs over SSH.
-- **`run_job.py`**: runs jobs on each compute node and appends results safely to shared output files.
-- **`merge_results.py`**: converts cluster outputs into combined + per-algorithm JSON/CSV bundles.
-
-All scripts assume you run them from the repository root on Solstorm, e.g.:
-`/storage/users/$USER/TDSPEVRP/Code_AllScenarios`
-
-## 0) One-time setup on Solstorm (example)
-
-- Load Python module in your `.bashrc` (example):
-  - `module load Python/3.10.4-GCCcore-11.3.0`
-- Install required packages for this project (same as your normal local requirements).
-
-## 1) Create jobs
-
-Create a job JSON file for each scenario:
-
-```bash
-python3 cluster/create_jobs.py --preset base
+```sh
+python run_experiments.py experiments/plans/paper.json --shard 1/2 --batch validation_node1 --workers 1
+python run_experiments.py experiments/plans/paper.json --shard 2/2 --batch validation_node2 --workers 1
 ```
 
-Or the full grid:
+Both commands use the same job executor as the local machine. Each worker writes
+separate files. Choose worker count according to allocated CPU and memory; labeling
+can be memory intensive. `--time-limit SECONDS` is optional, per run.
 
-```bash
-python3 cluster/create_jobs.py --preset full
+From the shared checkout on the login node, an explicit SSH convenience launcher
+is also provided:
+
+```sh
+PYTHON=/path/to/venv/bin/python WORKERS=1 bash cluster/run_all.sh experiments/plans/paper.json validation compute-4-1.local compute-4-2.local
 ```
 
-Jobs are written to `cluster/jobs/<timestamp>/job_XXXXXX.json`.
+This does not allocate cluster resources or discover free nodes. It assumes
+already allocated nodes, SSH access, a shared checkout and a shared Python
+environment. It merges successful worker batches into `validation_merged`.
+The SSH launcher has not been tested against a live Solstorm connection.
 
-## One-command pipeline (recommended)
+For independently copied results (including from separate Windows machines):
 
-Instead of running 3 separate commands, you can run the entire pipeline with **one python command**:
-
-```bash
-python3 cluster/run_pipeline.py --preset base -r 4 -n 1,2,3,4
+```sh
+python merge_results.py output/executions/validation_node1 output/executions/validation_node2 --output output/executions/validation_merged
 ```
 
-Auto node selection:
-
-```bash
-python3 cluster/run_pipeline.py --preset full
-```
-
-After it finishes, merged outputs are in:
-`Results/Cluster/merged/<runid>/`
-
-## 2) Run distributed over nodes
-
-Manual node selection (row + node numbers), like FOMO:
-
-```bash
-./cluster/run_all.sh -r 4 -n 1,2,3,4
-```
-
-Automatic node selection using `gstat` (load-based):
-
-```bash
-./cluster/run_all.sh
-```
-
-The dispatcher reserves nodes using lockdirs under:
-`/storage/users/$USER/tdspevrp_node_locks/`
-
-Results are appended to:
-`Results/Cluster/output_<runid>.jsonl` and `Results/Cluster/output_<runid>.csv`
-
-## 3) Merge results
-
-After the run finishes:
-
-```bash
-python3 cluster/merge_results.py --runid <runid>
-```
-
-This creates:
-- `Results/Cluster/merged/<runid>/unified_results_<runid>.json/.csv`
-- per-algorithm bundles (partial/full/driver) + diesel-only bundle
-
+Every invocation reruns its selected jobs in a new batch. Repeated attempts remain
+separate. Use `--run-id` to retry selected failed runs, then explicitly select the
+intended results when assembling a complete paper dataset.

@@ -1,82 +1,69 @@
 # Long-haul electric truck scheduling
 
-Scheduling along prescribed routes, coordinating charging, driver breaks and daily rests. The repository contains full- and partial-recharge labeling algorithms, a driver-inspired heuristic, and the experiments and analyses used in the manuscript.
+One run combines **an instance, scenario settings and a method/charging policy**.
+The paper experiments use 43 stored instances. Parameters are defined in
+[main_parameter_settings.py](main_parameter_settings.py); experiment families and
+their paper order are defined in [define_experiments.py](define_experiments.py).
 
-## Repository layout
+## Setup
 
-| Directory | Contents |
-|---|---|
-| `manuscript/` | Supporting documents |
-| `instances/benchmark_v1/` | Generated instance folders (45). Paper set is 43; see `instances/PAPER_INSTANCE_SET_43.txt` |
-| `instances/generator/` | Main clustered-route generator |
-| `policies/labeling/` | Separate full- and partial-recharge implementations |
-| `policies/heuristics/` | Driver-inspired heuristic |
-| `common/` | Shared input loading, paths, and analysis metrics |
-| `experiments/` | Local execution, explicit JSON configurations, exports, provenance, and cluster execution |
-| `analysis/` | Figure generators and checked-in numeric tables |
-| `output/runs/` | Activity timelines and results for the 989 paper runs |
-| `output/executions/` | Raw records, metadata and jobs for new experiment batches |
-| `tests/` | Dataset integrity, orchestration, policy tests, and pre-migration fixtures |
-| `docs/` | Methods, migration record, and research decisions still to resolve |
+Use Python 3.10 or newer. From the repository root:
 
-Run commands from the repository root, using Python 3.10 or newer. Install with:
-
-```sh
-python -m pip install -e .
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-This project is intended for an editable source checkout: inputs and output directories live alongside the Python packages.
+In VS Code, select `.venv\Scripts\python.exe` as the Python interpreter.
 
-## Run an experiment
+## Run one instance and scenario
 
-Start with one short instance across the paper methods (Full, Partial, Driver_FC, Driver_OO):
+Open [main.py](main.py), set `INSTANCE`, `METHOD` and `SCENARIO`, then select
+**Run Python File**. Alternatively:
 
-```sh
-python -m experiments.run --preset paper_base --instances short_cl1_cu2 --no_diesel
+```powershell
+.\.venv\Scripts\python.exe main.py --instance short_cl1_cu2 --method partial
 ```
 
-New batches go to `output/executions/paper_base_<timestamp>/`. Each contains `manifest.json`, raw `results.jsonl` with complete timelines/decisions, and `exports/results.csv`. Run `python -m experiments.consolidate` to collect new batches in `output/execution_catalog/`.
+Methods: `partial`, `full`, `heuristic_full`, `heuristic_overlap`, `diesel`.
+Use `--help` for scenario overrides and execution options.
 
-```sh
-python -m experiments.run --preset paper_base --algorithms driver_heuristic
-python -m experiments.run --preset parameter_sweep --algorithms partial_labeling,full_labeling
-python -m experiments.run --preset driver_sync_sweep --algorithms driver_heuristic --no_diesel
-python -m experiments.run --preset station_spacing --algorithms full_labeling --no_diesel
+## Generate and run experiments
+
+Generate the paper plan, then execute it with the batch runner:
+
+```powershell
+.\.venv\Scripts\python.exe define_experiments.py
+.\.venv\Scripts\python.exe run_experiments.py experiments/plans/paper.json --batch paper_01
 ```
 
-`--preset` is required. `paper_base` uses the confirmed 750 kWh / 60 km / 350 kW / 1.49 kWh/km settings. `legacy_base` preserves the old default experiment; `base` is its compatibility alias. `full` aliases `parameter_sweep`.
+The first command saves **989 unique jobs** to `experiments/plans/paper.json`
+without running them. The second executes those jobs. Use `--families` and
+`--instances` when generating a smaller plan, and `--output` to name its JSON file.
+The runner supports `--workers`, `--time-limit` and `--shard`; see `--help` and
+[cluster instructions](docs/cluster/README_CLUSTER.md).
 
-The diesel reference uses existing methods with the inherited large-battery configuration. Algorithm identity and the driver's `full`/`overlap` charging policy remain distinct result fields.
+## Results
 
-## Generate the paper figures
+Each execution creates a new batch in `output/executions/`. Choose a new batch
+name for each execution; existing batches are not overwritten.
 
-Run `python -m analysis.regenerate` with Tectonic on your PATH. Find the 18 PDFs under [output/paper-figures](output/paper-figures). See [figure build instructions](analysis/README.md).
+- **`results.csv`**: one row per run, convenient for Excel and tabular analysis.
+- **`results.json`**: the same information, with structured lists and objects for code.
 
-## Datasets and generation
+Both contain parameters, machine identification, summary results and operational
+details. CSV stores nested timelines and logs as JSON text inside cells.
+Individual run files are retained for recovery and merging across machines:
 
-The catalog records paths and checksums for the 45 benchmark instances. The paper uses the 43 routes in `instances/PAPER_INSTANCE_SET_43.txt`.
-
-```sh
-python -m instances.materialize benchmark_v1 output/benchmark_copy
-python -m instances.generator grid --seed 42 --add-unbalanced-variant --out output/generated_instances
+```powershell
+.\.venv\Scripts\python.exe merge_results.py output/executions/machine_a output/executions/machine_b --output output/executions/combined
 ```
 
-## Cluster execution
+To generate paper tables and figures from a complete paper batch:
 
-```sh
-python -m experiments.cluster.create_jobs --preset paper_base --algorithms driver_heuristic --runid my_run
-bash experiments/cluster/run_all.sh -j my_run -r 4 -n 1,2,3,4
-python -m experiments.cluster.merge_results --runid my_run
+```powershell
+.\.venv\Scripts\python.exe -m analysis.regenerate --results output/executions/paper_01 --plots-only
 ```
 
-Or use `python -m experiments.cluster.run_pipeline --preset paper_base`. Cluster execution requires the existing Solstorm SSH/shared-filesystem setup. Jobs are stored under the same run directory as the results. Creating jobs refuses an existing run ID.
-
-## Verification
-
-```sh
-python -m unittest tests.test_repository
-python -m tests.test_driver_heuristic
-python -m tests.verify_run output/executions/paper_base_<timestamp>
-```
-
-The last command checks a short-instance paper-base run against pre-migration results, excluding execution-time/profiling fields. The driver tests replay both policies on the stored instances.
+See [instances and generator](instances/README.md), [output folders](output/README.md),
+[result format](docs/result_files.md) and [analysis instructions](analysis/README.md).

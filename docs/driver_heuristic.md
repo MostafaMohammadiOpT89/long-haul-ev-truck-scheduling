@@ -9,15 +9,15 @@ A sequential heuristic kept in **separate files** so that every run can be trace
 | **Driver heuristic** | Sequential driver-inspired rules; two charging policies (`full`, `overlap`) | `policies/heuristics/driver.py` |
 | Diesel proxy | Labeling with a very large battery (`diesel_lb` tag) | same runners |
 
-Runner modes: `partial_labeling`, `full_labeling`, `driver_heuristic` (+ `diesel_lb` tagged runs).
+Runner methods: `partial`, `full`, `heuristic_full`, `heuristic_overlap`, `diesel`.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `policies/heuristics/driver.py` | Heuristic (rules 1-4, both policies), result class with the same sync metrics as the other variants (`docs/metrics.md`), an independent schedule validator, and a stand-alone batch `main()` |
-| `policies/heuristics/driver_runner.py` | One-scenario child process printing one JSON (used by `experiments/run.py` and `experiments/cluster/run_job.py`) |
-| `tests/test_driver_heuristic.py` | Unit tests for CS placement, each rule, both policies, validator, and all instances at the base configuration |
+| `policies/heuristics/driver.py` | Heuristic (rules 1-4, both policies), result class with the same sync metrics as the other variants (`docs/metrics.md`), an independent schedule validator, called by the shared experiment worker |
+| `experiments/worker.py` | Shared child process for one job; invokes the heuristic or labeling solver |
+| `tests/test_driver_heuristic.py` | Unit tests for CS placement, each rule, both policies, validator, and small benchmark examples |
 | `output/runs/details.jsonl` | Preserved heuristic schedules, observations and source identifiers |
 | `docs/analysis_cleanup.json` | Removal record and recovery location for superseded heuristic plotting scripts/results |
 
@@ -67,13 +67,15 @@ Every schedule is replayed by `validate_schedule()`; the result columns `schedul
 Use the common experiment interface from the repository root:
 
 ```sh
-python -m experiments.run --preset paper_base --algorithms driver_heuristic
-python -m experiments.run --preset driver_sync_sweep --algorithms driver_heuristic --no_diesel
+python main.py --instance short_cl1_cu2 --method heuristic_overlap
+python define_experiments.py --families horizon --output experiments/plans/horizon.json
+python run_experiments.py experiments/plans/horizon.json
 python -m tests.test_driver_heuristic
 ```
 
-Configurations live in `experiments/configs/`. Each run stores complete decision logs in
-`output/executions/<run_id>/results.jsonl`. The paper comparison uses the per-instance results in `analysis/simple_rules/tables/`.
+Configurations are defined in `define_experiments.py`. Complete decision logs are
+included in both `output/executions/<batch>/results.json` and `results.csv`.
+The paper base battery is 500 kWh; numerical 750 kWh examples above illustrate a sensitivity setting.
 
 Result columns (CSV/JSON): `policy`, `t_sync_hours`, `total_time`, `num_charges`, `num_breaks`,
 `num_rests`, `num_synchronized_events`, `num_unsynchronized_*`, `total_idle_charging_time_minutes`,

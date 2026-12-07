@@ -4,11 +4,11 @@ from math import hypot
 import numpy as np
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor, white
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 
 
 out=FIGURES/"conditions"
-source=ROOT/"analysis/conditions"
+source=TABLES/"conditions"
 with (source/"tables/base_pairs.csv").open(newline="") as f: rows=list(csv.DictReader(f))
 with (source/"tables/base_case.csv").open(newline="") as f: summary={r["route_class"]:r for r in csv.DictReader(f)}
 names=["time_penalty","extra_time"]

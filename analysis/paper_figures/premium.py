@@ -6,9 +6,9 @@ import numpy as np
 from reportlab.lib.colors import HexColor, white
 from reportlab.pdfgen.canvas import Canvas
 
-from analysis.paper_figures.paths import ROOT, FIGURES
+from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
 folder = FIGURES / "simple_rules"
-tables = ROOT / "analysis/simple_rules/tables"
+tables = TABLES / "simple_rules/tables"
 with (tables / "paired_routes.csv").open(newline="") as source:
     rows = [r for r in csv.DictReader(source) if r["charging_policy"] == "overlap"
             and float(r["t_sync_hours"]) == 1 and r["valid"].lower() == "true"]

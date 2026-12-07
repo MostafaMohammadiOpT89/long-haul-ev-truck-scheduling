@@ -4,6 +4,7 @@ import hashlib
 import numpy as np
 import pandas as pd
 from common.paths import ROOT
+from main_parameter_settings import DIESEL_BATTERY_KWH
 from analysis.common.paper_results import BASE, PARAMETERS, SENSITIVITIES, SOURCE, MEMBERS, load_summary
 CLASSES = ["short", "med", "long"]
 NAMES = {"short": "Short", "med": "Medium", "long": "Long", "all": "All instances"}
@@ -30,7 +31,7 @@ def load_pairs():
     assert not raw.result_conflict.any(), "Resolve conflicting observations before plotting"
     assert raw.feasible_reported.eq(True).all()
     assert raw.makespan_hours.notna().all()
-    refs = raw[raw.vehicle_type.eq("diesel_proxy") & raw.battery_kwh.eq(1e8)].copy()
+    refs = raw[raw.vehicle_type.eq("diesel_proxy") & raw.battery_kwh.eq(DIESEL_BATTERY_KWH)].copy()
     assert len(refs) == refs.instance_id.nunique() == 43
     assert set(refs.instance_id) == ids
     refs = refs[["instance_id", "makespan_hours", "model_run_id"]].rename(
