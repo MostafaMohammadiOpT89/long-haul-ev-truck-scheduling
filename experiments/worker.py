@@ -18,9 +18,17 @@ def solve(job, time_limit=None):
         result = run_one(**args, policy=c["method"].removeprefix("heuristic_"), t_sync=c["t_sync_hours"])
         result.update(termination_status="completed", timed_out=False, rest_charge_sync=True, cs_service_time_h=0.0)
     else:
-        from policies.labeling.partial_recharge.single_scenario_runner import run_labeling_one
+        algorithm = c.get("labeling_algorithm", "legacy")
+        if algorithm == "functional":
+            from policies.labeling.functional.single_scenario_runner import run_labeling_one
+            args["charging_fallback"] = c.get("charging_fallback", "stop")
+        elif algorithm == "exact":
+            from policies.labeling.exact.single_scenario_runner import run_labeling_one
+        else:
+            from policies.labeling.partial_recharge.single_scenario_runner import run_labeling_one
         result = run_labeling_one(**args, charging_policy="full" if c["method"] == "full" else "partial",
                                   rest_charge_sync=c["rest_charge_sync"], time_limit_seconds=time_limit)
+        result["labeling_algorithm"] = algorithm
     return result
 
 

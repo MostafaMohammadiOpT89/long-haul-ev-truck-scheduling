@@ -20,9 +20,8 @@ for i, name in enumerate(["battery", "power", "spacing", "consumption"]):
     panels.append((panel, transform))
 canvas.showPage()
 canvas.save()
-page = PdfReader(buffer).pages[0]
+writer = PdfWriter()
+page = writer.add_page(PdfReader(buffer).pages[0])
 for panel, transform in panels:
     page.merge_transformed_page(panel, transform)
-writer = PdfWriter()
-writer.add_page(page)
 writer.write(folder / "sensitivities.pdf")

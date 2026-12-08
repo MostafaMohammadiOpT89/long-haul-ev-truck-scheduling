@@ -20,6 +20,10 @@ def as_analysis_record(row, index):
     heuristic = method.startswith("heuristic")
     policy = method.removeprefix("heuristic_") if heuristic else None
     algorithm = "driver_heuristic" if heuristic else ("full_from_partial_labeling" if method == "full" else "partial_labeling")
+    if not heuristic and row.get("labeling_algorithm", "legacy") == "functional":
+        algorithm = "functional_labeling_sample" if row.get("charging_fallback", "stop") == "sample" else "functional_labeling"
+    elif not heuristic and row.get("labeling_algorithm") == "exact":
+        algorithm = "polyhedral_exact_labeling"
     base = all(row[k] == BASE_SCENARIO[k] for k in ("battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km"))
     label = "diesel_lb" if method == "diesel" else method
     if not row["rest_charge_sync"]:
@@ -55,18 +59,24 @@ def prepare(source):
     source = Path(source).resolve()
     folder = source if source.is_dir() else source.parent
     rows = read_records(source)
+    algorithms = sorted({r.get("labeling_algorithm", "legacy") for r in rows if not r["method"].startswith("heuristic")})
+    fallbacks = sorted({r.get("charging_fallback", "stop") for r in rows if r.get("labeling_algorithm") == "functional"})
     expected = {key(j["configuration"]) for j in build_jobs()}
     observed = Counter(key(row) for row in rows)
     good = {key(r) for r in rows if r["status"] == "ok" and r["feasible"] is True and r["schedule_valid"] is True}
     coverage = dict(expected_runs=len(expected), observed_runs=len(rows),
+                    labeling_algorithms=algorithms,
+                    charging_fallbacks=fallbacks,
                     missing_configurations=[list(k) for k in sorted(expected - good, key=str)],
                     duplicate_configurations=[list(k) for k, n in observed.items() if n > 1],
                     unexpected_configurations=[list(k) for k in observed.keys() - expected])
-    coverage["ready"] = not any(coverage[k] for k in ("missing_configurations", "duplicate_configurations", "unexpected_configurations"))
+    coverage["ready"] = len(algorithms) <= 1 and len(fallbacks) <= 1 and not any(coverage[k] for k in ("missing_configurations", "duplicate_configurations", "unexpected_configurations"))
     write_json(folder / "analysis" / "coverage.json", coverage)
     if not coverage["ready"]:
         raise ValueError(f"Paper analysis requires 989 unique successful runs. Missing/invalid: {len(coverage['missing_configurations'])}; "
                          f"duplicate configurations: {len(coverage['duplicate_configurations'])}; unexpected: {len(coverage['unexpected_configurations'])}. "
+                         f"Use one labeling algorithm per analysis dataset (found: {algorithms}). "
+                         f"Use one charging fallback setting (found: {fallbacks}). "
                          f"See {folder / 'analysis/coverage.json'}. For small validation batches use validate_results.py.")
     destination = folder / "analysis" / "inputs"
     destination.mkdir(parents=True, exist_ok=True)

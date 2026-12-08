@@ -39,6 +39,8 @@ def execute_one(job, folder, batch_id, time_limit, provenance=None):
             raise RuntimeError(f"Solver exited {proc.returncode}: {proc.stderr}\n{proc.stdout}")
         result = normalize_result(json.loads(proc.stdout))
         row["status"] = "timeout" if result.get("timed_out") else ("ok" if result.get("feasible") else "infeasible")
+        if result.get("termination_status") in {"unsupported_methodology", "heuristic_no_solution"}:
+            row.update(status="error", error=result["error"])
         row["schedule_valid"] = validate_result(result, job["configuration"])
     except subprocess.TimeoutExpired:
         row.update(status="timeout", timed_out=True, error=f"Process exceeded {time_limit} seconds plus shutdown grace")
@@ -67,7 +69,7 @@ def run_jobs(jobs, *, batch_name=None, workers=1, time_limit=None, output_root=N
     folder.mkdir(parents=True, exist_ok=False)
     manifest = dict(schema_version=SCHEMA_VERSION, batch_id=batch_id, created_at=datetime.now(timezone.utc).isoformat(),
                     host=socket.gethostname(), python=sys.version, code=code_state(), workers=workers,
-                    package_versions={name: version(name) for name in ("numpy", "pandas", "matplotlib", "seaborn", "reportlab", "pypdf")},
+                    package_versions={name: version(name) for name in ("numpy", "scipy", "pandas", "matplotlib", "seaborn", "reportlab", "pypdf")},
                     time_limit_seconds=time_limit, status="running", jobs=jobs)
     write_json(folder / "manifest.json", manifest)
     provenance = dict(code_sha256=digest(manifest["code"]["source_sha256"]), revision=manifest["code"]["revision"],

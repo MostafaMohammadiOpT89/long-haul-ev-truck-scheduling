@@ -1,0 +1,244 @@
+{
+  "instance_id": "short_cl3_cu5_Balanced",
+  "scenario": {
+    "battery_kwh": 500.0,
+    "charging_power_kw": 350.0,
+    "station_spacing_km": 60.0,
+    "consumption_kwh_per_km": 1.49,
+    "rest_charge_sync": true
+  },
+  "lower_soc_kwh": 244.05903796797594,
+  "upper_soc_kwh": 263.3371201823984,
+  "slopes": [
+    0.002857142857142857,
+    0.002857142857142857,
+    0.0,
+    0.002857142857142857,
+    0.0
+  ],
+  "resource_order": [
+    "time",
+    "drive_R",
+    "drive_B",
+    "elapsed_R",
+    "elapsed_B"
+  ],
+  "synchronization": null,
+  "station": "CS_5_6_0",
+  "incoming_resources": [
+    {
+      "constant": null,
+      "affine_intercept": 23.727666529781764
+    },
+    {
+      "constant": 1.3429637811188386,
+      "affine_intercept": 0.6456522440674789
+    },
+    {
+      "constant": 1.0,
+      "affine_intercept": -3.8543477559325208
+    },
+    {
+      "constant": 2.403263781118839,
+      "affine_intercept": 1.705952244067479
+    },
+    {
+      "constant": 1.0,
+      "affine_intercept": -3.8543477559325208
+    }
+  ],
+  "rho_hours_per_kwh": 0.002857142857142857,
+  "history": [
+    {
+      "node": "CS_3_4_0",
+      "state": "fit",
+      "action": "start",
+      "soc_domain": [
+        69.05342851568727,
+        164.15342851568715
+      ]
+    },
+    {
+      "node": "CS_3_4_0",
+      "state": "dull",
+      "action": "drive",
+      "soc_domain": [
+        69.05342851568727,
+        164.15342851568715
+      ],
+      "duration_hours": 1.0
+    },
+    {
+      "node": "CS_3_4_1",
+      "state": "original",
+      "action": "visit",
+      "soc_domain": [
+        69.05342851568727,
+        164.15342851568715
+      ],
+      "service_hours": 0.0
+    },
+    {
+      "node": "CS_3_4_1",
+      "state": "original",
+      "action": "charge",
+      "soc_domain": [
+        69.05342851568727,
+        164.15342851568715
+      ]
+    },
+    {
+      "node": "CS_3_4_1",
+      "state": "fit",
+      "action": "start",
+      "soc_domain": [
+        43.10930803184925,
+        138.20930803184913
+      ]
+    },
+    {
+      "node": "CS_3_4_1",
+      "state": "dull",
+      "action": "drive",
+      "soc_domain": [
+        43.10930803184925,
+        138.20930803184913
+      ],
+      "duration_hours": 0.2902026899758168
+    },
+    {
+      "node": "4",
+      "state": "original",
+      "action": "visit",
+      "soc_domain": [
+        43.10930803184925,
+        138.20930803184913
+      ],
+      "service_hours": 0.3086
+    },
+    {
+      "node": "4",
+      "state": "fit",
+      "action": "start",
+      "soc_domain": [
+        7.524172999912594,
+        102.62417299991247
+      ]
+    },
+    {
+      "node": "4",
+      "state": "dull",
+      "action": "drive",
+      "soc_domain": [
+        7.524172999912594,
+        102.62417299991247
+      ],
+      "duration_hours": 0.3980440160171886
+    },
+    {
+      "node": "CS_4_5_0",
+      "state": "original",
+      "action": "visit",
+      "soc_domain": [
+        7.524172999912594,
+        102.62417299991247
+      ],
+      "service_hours": 0.0
+    },
+    {
+      "node": "CS_4_5_0",
+      "state": "original",
+      "action": "charge",
+      "soc_domain": [
+        102.62417299991247,
+        388.32225521433503
+      ]
+    },
+    {
+      "node": "CS_4_5_0",
+      "state": "fit",
+      "action": "start",
+      "soc_domain": [
+        67.03903796797582,
+        352.73712018239837
+      ]
+    },
+    {
+      "node": "CS_4_5_0",
+      "state": "dull",
+      "action": "drive",
+      "soc_domain": [
+        67.03903796797582,
+        352.73712018239837
+      ],
+      "duration_hours": 0.0550802348983499
+    },
+    {
+      "node": "CS_4_5_0",
+      "state": "fit",
+      "action": "rest",
+      "soc_domain": [
+        67.03903796797582,
+        352.73712018239837
+      ]
+    },
+    {
+      "node": "CS_4_5_0",
+      "state": "dull",
+      "action": "drive",
+      "soc_domain": [
+        67.03903796797582,
+        352.73712018239837
+      ],
+      "duration_hours": 0.3429637811188387
+    },
+    {
+      "node": "5",
+      "state": "original",
+      "action": "visit",
+      "soc_domain": [
+        67.03903796797582,
+        352.73712018239837
+      ],
+      "service_hours": 0.3103
+    },
+    {
+      "node": "5",
+      "state": "dull",
+      "action": "start",
+      "soc_domain": [
+        0.0,
+        263.3371201823984
+      ]
+    },
+    {
+      "node": "5",
+      "state": "fit",
+      "action": "break",
+      "soc_domain": [
+        0.0,
+        263.3371201823984
+      ]
+    },
+    {
+      "node": "5",
+      "state": "dull",
+      "action": "drive",
+      "soc_domain": [
+        0.0,
+        263.3371201823984
+      ],
+      "duration_hours": 1.0
+    },
+    {
+      "node": "CS_5_6_0",
+      "state": "original",
+      "action": "visit",
+      "soc_domain": [
+        0.0,
+        263.3371201823984
+      ],
+      "service_hours": 0.0
+    }
+  ]
+}

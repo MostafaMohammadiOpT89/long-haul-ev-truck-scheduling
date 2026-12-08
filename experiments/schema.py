@@ -7,9 +7,11 @@ from pathlib import Path
 
 from common.paths import ROOT, BENCHMARK
 from common.hashing import input_sha256
-from main_parameter_settings import BASE_SCENARIO, DIESEL_BATTERY_KWH
+from main_parameter_settings import BASE_SCENARIO, DIESEL_BATTERY_KWH, LABELING_ALGORITHM, FUNCTIONAL_CHARGING_FALLBACK
 
 METHODS = ("partial", "full", "heuristic_full", "heuristic_overlap", "diesel")
+LABELING_ALGORITHMS = ("legacy", "functional", "exact")
+CHARGING_FALLBACKS = ("sample", "stop")
 SCHEMA_VERSION = 2
 
 
@@ -35,13 +37,18 @@ class Scenario:
         return replace(self, **changes)
 
 
-def make_job(instance, scenario=None, method="partial", families=()):
+def make_job(instance, scenario=None, method="partial", families=(), *, labeling_algorithm=LABELING_ALGORITHM,
+             charging_fallback=FUNCTIONAL_CHARGING_FALLBACK):
     if scenario is None:
         scenario = Scenario()
     if instance not in paper_instances():
         raise ValueError(f"Instance is not in the 43-route paper set: {instance}")
     if method not in METHODS:
         raise ValueError(f"Unknown method: {method}")
+    if labeling_algorithm not in LABELING_ALGORITHMS:
+        raise ValueError(f"Unknown labeling algorithm: {labeling_algorithm}")
+    if charging_fallback not in CHARGING_FALLBACKS:
+        raise ValueError(f"Unknown charging fallback: {charging_fallback}")
     config = asdict(scenario)
     for key, value in config.items():
         if key == "rest_charge_sync":
@@ -62,6 +69,13 @@ def make_job(instance, scenario=None, method="partial", families=()):
     paths = [folder / (instance + suffix) for suffix in (".txt", "_DistanceMatrix.csv", "_TimeMatrix.csv")]
     hashes = {p.relative_to(ROOT).as_posix(): input_sha256(p) for p in paths}
     config.update(instance_id=instance, method=method)
+    # Missing means legacy in schema 2. Preserve identifiers in existing plans;
+    # only the new solver adds an identity field. Heuristics do not use it.
+    if not method.startswith("heuristic") and labeling_algorithm != "legacy":
+        config["labeling_algorithm"] = labeling_algorithm
+        # Old functional plans omit this field and retain strict PDF behavior.
+        if labeling_algorithm == "functional" and charging_fallback != "stop":
+            config["charging_fallback"] = charging_fallback
     run_id = instance + "__" + method + "__" + digest({"configuration": config, "inputs": hashes})[:16]
     return dict(run_id=run_id, configuration=config, input_sha256=hashes, families=sorted(set(families)))
 
@@ -69,9 +83,12 @@ def make_job(instance, scenario=None, method="partial", families=()):
 def validate_job(job):
     config = dict(job["configuration"])
     instance, method = config.pop("instance_id"), config.pop("method")
+    algorithm = config.pop("labeling_algorithm", "legacy")
+    charging_fallback = config.pop("charging_fallback", "stop")
     if config.get("t_sync_hours") is None:
         config["t_sync_hours"] = BASE_SCENARIO["t_sync_hours"]
-    rebuilt = make_job(instance, Scenario(**config), method, job["families"])
+    rebuilt = make_job(instance, Scenario(**config), method, job["families"], labeling_algorithm=algorithm,
+                       charging_fallback=charging_fallback)
     if rebuilt != job:
         raise ValueError(f"Job settings, identifier or input hashes changed: {job['run_id']}")
     return job

@@ -26,6 +26,13 @@ Open [main.py](main.py), set `INSTANCE`, `METHOD` and `SCENARIO`, then select
 ```
 
 Methods: `partial`, `full`, `heuristic_full`, `heuristic_overlap`, `diesel`.
+For labeling methods, choose `legacy` (default), `functional`, or `exact` with
+`LABELING_ALGORITHM` in [main_parameter_settings.py](main_parameter_settings.py)
+or `--labeling-algorithm exact`. The exact solver retains continuous charging
+choices and reports its optimality bound. `functional` uses the December 2026
+methodology with a marked heuristic fallback; `--charging-fallback stop` selects
+strict PDF behavior. See the [exact](docs/exact_labeling.md) and
+[functional](docs/functional_labeling.md) algorithm notes.
 Use `--help` for scenario overrides and execution options.
 
 ## Generate and run experiments
@@ -42,6 +49,8 @@ without running them. The second executes those jobs. Use `--families` and
 `--instances` when generating a smaller plan, and `--output` to name its JSON file.
 The runner supports `--workers`, `--time-limit` and `--shard`; see `--help` and
 [cluster instructions](docs/cluster/README_CLUSTER.md).
+`define_experiments.py` also accepts `--labeling-algorithm`; the saved plan fixes
+that choice for local and cluster execution.
 
 ## Results
 

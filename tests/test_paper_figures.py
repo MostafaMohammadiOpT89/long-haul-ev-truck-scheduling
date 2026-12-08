@@ -3,6 +3,26 @@ import unittest
 from pypdf import PdfReader
 from common.paths import ROOT
 
+
+def test_combined_pdf_contains_all_four_panels(tmp_path, monkeypatch):
+    import runpy
+    from reportlab.pdfgen.canvas import Canvas
+    import analysis.paper_figures.paths as paths
+
+    monkeypatch.setattr(paths, 'FIGURES', tmp_path)
+    folder = tmp_path / 'conditions'
+    folder.mkdir()
+    for name in ('battery', 'power', 'spacing', 'consumption'):
+        canvas = Canvas(str(folder / (name + '.pdf')), pagesize=(200, 100))
+        canvas.drawString(20, 20, 'Panel ' + name)
+        canvas.save()
+    runpy.run_module('analysis.paper_figures.combined', run_name='__main__')
+    pages = PdfReader(folder / 'sensitivities.pdf').pages
+    assert len(pages) == 1
+    text = pages[0].extract_text()
+    for name in ('battery', 'power', 'spacing', 'consumption'):
+        assert 'Panel ' + name in text
+
 class PaperFigureTests(unittest.TestCase):
     def test_current_panels(self):
         folder = ROOT / "output/paper-figures"

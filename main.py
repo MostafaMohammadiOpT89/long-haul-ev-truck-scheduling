@@ -1,7 +1,8 @@
 """Run one instance + scenario + method. Edit below, or override from the CLI."""
 import argparse
-from experiments.schema import Scenario, METHODS, make_job
+from experiments.schema import Scenario, METHODS, LABELING_ALGORITHMS, CHARGING_FALLBACKS, make_job
 from experiments.execution import run_jobs
+from main_parameter_settings import LABELING_ALGORITHM, FUNCTIONAL_CHARGING_FALLBACK
 
 # VS Code: edit these values, then choose Run Python File.
 INSTANCE = "short_cl1_cu2"
@@ -15,6 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instance", default=INSTANCE)
     parser.add_argument("--method", choices=METHODS, default=METHOD)
+    parser.add_argument("--labeling-algorithm", choices=LABELING_ALGORITHMS, default=LABELING_ALGORITHM)
+    parser.add_argument("--charging-fallback", choices=CHARGING_FALLBACKS, default=FUNCTIONAL_CHARGING_FALLBACK)
     parser.add_argument("--battery", type=float, default=SCENARIO.battery_kwh)
     parser.add_argument("--power", type=float, default=SCENARIO.charging_power_kw)
     parser.add_argument("--spacing", type=float, default=SCENARIO.station_spacing_km)
@@ -39,6 +42,8 @@ def main():
         instance=args.instance,
         scenario=scenario,
         method=args.method,
+        labeling_algorithm=args.labeling_algorithm,
+        charging_fallback=args.charging_fallback,
         families=["single"],
     )
 

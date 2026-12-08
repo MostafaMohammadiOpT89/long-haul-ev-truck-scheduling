@@ -147,8 +147,7 @@ def normalize_summary(raw, allow_duplicate_configurations=False):
         frame[target] = raw[source]
     for index, target in enumerate(["policy", "charging_policy", "vehicle_type"]):
         frame[target] = specs.map(lambda spec: spec[index])
-    # 'full' identifies the charging restriction, not the implementation: the new
-    # export explicitly uses full_from_partial_labeling, preserved here.
+    # Policy identifies the charging restriction; preserve the actual solver too.
     frame["solver_algorithm"] = raw.job_algorithm
     frame["makespan_hours"] = raw.total_route_time_hours
     frame["feasible_reported"] = raw.feasible
@@ -206,6 +205,5 @@ def input_audit(frame):
                 optional_backup_data=optional_backup_data,
                 limitations=(["No saved search-completion certificate or input/code hashes."]
                              if RESULTS == (ROOT / "output/runs").resolve() else []) + [
-                             "Full charging uses full_from_partial_labeling in this export.",
                              "Station-spacing scenarios need not use nested station locations.",
                              "Only one-at-a-time settings; no battery-power interaction grid."])

@@ -8,12 +8,13 @@ from pathlib import Path
 # Read left to right: configuration, execution, headline results, summaries,
 # diagnostics, and finally the potentially large operational records.
 COLUMN_GROUPS = (
-    ("run_id", "batch_id", "families", "instance_id", "method", "battery_kwh",
+    ("run_id", "batch_id", "families", "instance_id", "method", "labeling_algorithm", "charging_fallback", "battery_kwh",
      "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km",
      "rest_charge_sync", "t_sync_hours", "cs_service_time_h", "synchronization_enabled",
      "number_of_customer_locations", "number_of_cs_on_route"),
     ("machine_id", "started_at", "time_limit_seconds"),
-    ("status", "feasible", "schedule_valid", "timed_out", "total_route_time_hours",
+    ("status", "feasible", "schedule_valid", "solution_class", "optimality_proven", "charging_fallback_used", "timed_out", "total_route_time_hours",
+     "best_bound_hours", "optimality_gap_hours", "optimality_tolerance_hours",
      "computation_time_seconds", "elapsed_seconds"),
     ("total_driving_time_hours", "total_service_time_hours", "total_break_time_hours",
      "total_rest_time_hours", "total_charging_time_minutes", "total_idle_charging_time_minutes",
@@ -23,7 +24,7 @@ COLUMN_GROUPS = (
      "number_of_break_fully_synchronized_charging_events", "number_of_break_partial_synchronized_charging_events",
      "number_of_unsynchronized_breaks", "number_of_unsynchronized_rests",
      "percentage_of_charging_events_synchronized", "final_battery_energy_min_kWh", "final_battery_energy_max_kWh"),
-    ("number_of_labels_generated", "number_of_labels_dominated", "num_rule2_sync_stops",
+    ("number_of_labels_generated", "number_of_labels_dominated", "unsupported_charging_intervals", "num_rule2_sync_stops",
      "num_rule3_forced_charges", "num_rule4_road_interruptions", "num_customer_interruptions",
      "num_cs_passed", "num_guard_break_to_rest", "termination_status", "reason_if_infeasible",
      "error", "validation_errors", "schema_version", "input_sha256", "provenance"),
@@ -53,6 +54,10 @@ RESULT_ALIASES = {
 }
 RAW_SOLVER_FIELDS = {
     "test_bed_id", "policy", "charging_policy", "activity_list", "counters",
+    "methodology_diagnostic", "charging_beyond_minimum_interruption_minutes",
+    "incumbent_source", "exact_search_seconds", "warm_start_seconds", "labels_expanded",
+    "labels_bound_pruned", "maximum_polytope_vertices",
+    "convex_hull_fallbacks", "maximum_hull_fallback_points",
     "total_route_time_min_hours", "total_route_time_max_hours",
     *(alias for aliases in RESULT_ALIASES.values() for alias in aliases),
 }

@@ -1,6 +1,6 @@
 # Result files
 
-A run is one instance + scenario + method/policy. A batch is one invocation of
+A run is one instance + scenario + method/policy + labeling algorithm (if applicable). A batch is one invocation of
 the executor. Repeating a configuration in another batch creates a new attempt.
 
 ```text
@@ -24,7 +24,7 @@ timeline cell with `json.loads(cell)`. Units are explicit in field names.
 
 CSV columns and JSON keys follow the same order:
 
-1. Run identifiers, instance, method and fixed scenario parameters.
+1. Run identifiers, instance, method, labeling algorithm and fixed scenario parameters.
 2. Execution context: `machine_id`, start time and time limit.
 3. Main results: status, feasibility, route duration and computation/elapsed time.
 4. Operational summaries: time components, charging energy, stop counts,
@@ -75,3 +75,40 @@ select the intended attempt explicitly before assembling the analysis dataset.
 The historical `output/runs/details.jsonl` is the unchanged 989-record reference.
 New runs never overwrite it. Internal adapters under a batch's `analysis/inputs/`
 support existing analysis code; they are derived files, not a second result authority.
+
+`labeling_algorithm` distinguishes `legacy`, `functional` and `exact`. Old schema-2 plans
+without that field still mean `legacy` and keep their existing run identifiers.
+New functional jobs have distinct identifiers. Heuristic jobs are unaffected.
+Paper analysis requires a single labeling implementation throughout the dataset.
+
+For functional jobs, `charging_fallback` is `sample` or `stop`. Old plans without
+the field retain `stop`. Sampled jobs have distinct run identifiers. Outputs
+include `charging_fallback_used`, `unsupported_charging_intervals` and
+`solution_class` (`pdf_rules` or `heuristic`); `pdf_rules` describes the rules
+used, not a general optimality certificate. The first unsupported interval is
+retained in `solver_details.methodology_diagnostic` even when sampling succeeds.
+Paper analysis also requires a single configured fallback setting.
+
+Exact-solver results include `optimality_proven`, `best_bound_hours`,
+`optimality_gap_hours`, and `optimality_tolerance_hours`. A completed search has
+`termination_status="optimal"` and `solution_class="exact"`. A time-limited search
+retains any validated incumbent and reports its remaining gap, with
+`optimality_proven=false`; it does not turn an unproved incumbent into an optimum.
+The sampled functional solver may supply the initial incumbent, recorded in
+`solver_details.incumbent_source`. Its objective is certified only by the exact
+search. Search time, warm-start time and polytope sizes remain in `solver_details`.
+
+For the functional solver, `termination_status="unsupported_methodology"` and
+`status="error"` in `stop` mode mean the PDF's charging slope condition failed. This is not an
+infeasibility result: `feasible` is null and no optimality claim is made. The
+station, incoming resource functions, SOC interval and recent activity sequence
+are saved in `solver_details.methodology_diagnostic` for investigation.
+If a sampled search finds no schedule, `termination_status="heuristic_no_solution"`,
+`status="error"` and `feasible=null` avoid claiming infeasibility from an incomplete search.
+
+The new charging REF keeps the reset clocks at zero throughout synchronized
+charging (Table 4). When charging exceeds the minimum break/rest, its extra time
+therefore extends that interruption. The timeline records the actual extended
+break/rest and a zero-duration charging bookkeeping event at its end. Physical
+charging time and energy remain explicit. Time beyond the minimum interruption
+is also saved as `solver_details.charging_beyond_minimum_interruption_minutes`.

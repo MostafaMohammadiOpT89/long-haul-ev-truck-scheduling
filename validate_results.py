@@ -52,6 +52,7 @@ def compare(source, tolerance=1e-7):
                 metrics[name] = {"new": row.get(name), "archive": archived if archived is not None else reference_result.get(name)}
         comparisons.append(dict(batch_id=row["batch_id"], run_id=row["run_id"], instance_id=row["instance_id"],
             method=row["method"], rest_charge_sync=row["rest_charge_sync"], status=row["status"],
+            labeling_algorithm=row.get("labeling_algorithm", "legacy") if not row["method"].startswith("heuristic") else None,
             archive_found=reference is not None, schedule_valid=valid, validation_error=validation_error,
             new_hours=actual, archive_hours=expected,
             difference_minutes=(actual - expected) * 60 if actual is not None and expected is not None else None,

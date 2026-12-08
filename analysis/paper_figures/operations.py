@@ -70,7 +70,7 @@ for i,(name,title) in enumerate(EXAMPLES.items()):
                         bottom = y - 8
                         c.setStrokeColor(HexColor(ink)); c.setLineWidth(.45)
                         c.line(x+width/2, bottom-1, x+width/2+4, bottom-6)
-                        label(x+width/2+6, bottom-9, "20.8 min charge only", 7)
+                        label(x+width/2+6, bottom-9, f"{float(e['outside_minutes']):.1f} min charge only", 7)
         duration=r["metrics"]["total_route_time_hours"]
         label(x0+duration*scale+4,y+1,f"{duration:.2f} h",7.5)
         label(529,y+1,f"{count} break" if count==1 else f"{count} breaks",8,align="right")
