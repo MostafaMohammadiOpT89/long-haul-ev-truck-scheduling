@@ -1,0 +1,36 @@
+% Standalone reading copy. Compile this file twice, or use Tectonic.
+% In the full manuscript, input method.tex in the main text and proofs.tex
+% after \appendix. The two citation keys are already in references.bib.
+\documentclass[11pt,a4paper]{article}
+\usepackage[left=24mm,right=24mm,top=24mm,bottom=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,tikz}
+\usepackage[authoryear,round]{natbib}
+\usepackage{algorithm,algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta}
+\newtheorem{proposition}{Proposition}[section]
+\numberwithin{equation}{section}
+\setlength{\parindent}{1.2em}
+\setlength{\emergencystretch}{1.3em}
+\raggedbottom
+\begin{document}
+\setcounter{section}{3}
+\input{method}
+\clearpage
+\appendix
+\input{proofs}
+
+\begin{thebibliography}{2}
+\bibitem[Goel and Irnich(2017)]{goel2017exact}
+Goel, A. and Irnich, S. (2017).
+An exact method for vehicle routing and truck driver scheduling problems.
+\emph{Transportation Science}, 51(2), 737--754.
+\href{https://doi.org/10.1287/trsc.2016.0678}{doi:10.1287/trsc.2016.0678}.
+\bibitem[Irnich and Desaulniers(2005)]{irnich2005shortest}
+Irnich, S. and Desaulniers, G. (2005). Shortest path problems with resource
+constraints. In G. Desaulniers, J. Desrosiers and M. M. Solomon (eds.),
+\emph{Column Generation}, pp.\ 33--65. Springer.
+\href{https://doi.org/10.1007/0-387-25486-2_2}{doi:10.1007/0-387-25486-2\_2}.
+\end{thebibliography}
+\end{document}

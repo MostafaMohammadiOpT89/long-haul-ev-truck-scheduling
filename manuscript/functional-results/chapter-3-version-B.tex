@@ -1,0 +1,47 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage{amsmath,natbib,fancyhdr}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{Chapter 3}\fancyhead[R]{Version B}\fancyfoot[C]{\thepage}
+\setcounter{section}{2}
+\begin{document}
+% Alternative B. Insert in place of the existing SPPRC Framework section.
+\section{A continuous labeling method for electric truck scheduling}\label{sec:spprc}
+
+Consider two schedules that leave a charging station at the same time with the same energy. One driver may have more driving time left before a daily rest, while the other can work longer before the next break. Which schedule is preferable depends on the remaining route. This observation determines the state we carry in a shortest-path formulation. We first define a physical extension of a single state, then show how a label can extend a continuous set of such states. The same formulation supports a faster functional implementation for the computational experiments.
+
+\subsection{Physical schedules as paths}
+On the fixed customer and station sequence, expand each road leg into activity states for driving and for taking a break or rest, following \citet{goel2017exact}. A route-node visit requires completion of the incoming leg. Customer service advances time and elapsed clocks. At a station the truck may pass or charge. A qualifying interruption there can overlap charging. Each path must satisfy the battery bounds, four driver-clock limits, and the route horizon. Minimize time at the destination, starting with a full battery and zero clocks.
+
+Write a physical state as $z=(T,D_R,D_B,E_R,E_B,S,\ell)$. Here $T$ is elapsed route time, $D$ measures driving and $E$ elapsed time since a rest ($R$) or qualifying break ($B$), $S$ is battery energy after reserving any current leg's demand, and $\ell$ is driving time left on that leg. Track the activity state and eligible synchronization type separately. A break resets the two break clocks; a daily rest resets all four. Driving advances time and all four clocks.
+
+\subsection{Charging and driving a set of states}
+A scalar labeling scheme would have to choose which departure energies to enumerate. Instead, the exact method represents jointly attainable values of $z$ by convex polytopes. Each polytope belongs to one discrete history and one branch of its resource updates. Its vertices encode the interior as well as the boundary. A later resource limit can cut through a segment and create a new vertex.
+
+For a station with power $P$, let $q$ denote hours of charging and $h$ the eligible interruption already counted in $T$. In the branch that uses all available overlap, impose
+\[
+           h\le q\le (B-S)/P,\qquad
+           S'=S+Pq,\qquad T'=T+q-h .
+\]
+An active elapsed clock increases by $q-h$; an elapsed clock reset by the synchronized interruption stays at zero. If the battery can fill within $h$, the truck can depart full with no increase in route time. Using all available free energy gives a no-worse continuation under the constant-rate model. With $h=0$ the same equations permit any feasible unsynchronized partial charge. Intersect the incoming set with the branch inequalities and project the result back onto the seven current resources. This retains which clock values and battery levels can occur together.
+
+For driving, retain an immediate interruption and the pointwise maximum drive
+\[
+       g(z)=\min\{\ell,\ H-T,\ \min_k(M_k-C_k)\},
+       \qquad C=(D_R,D_B,E_R,E_B),
+\]
+where $H$ is the route horizon and $M_k$ are the regulatory limits. Partition the set by the term attaining the minimum. On each piece the driving update is affine and carries each state to its own physical position. Within a road leg there are no intervening customer or station activities. An earlier positive interruption can be moved forward to the first binding limit or the leg endpoint, with a no-worse continuation. The appendix gives the exchange argument for breaks, daily rests, and synchronization at the leg endpoint.
+
+\subsection{Feasibility, dominance, and certification}
+Intersect each successor set with the battery and clock windows. At a visit, also intersect it with $\ell=0$. At a common activity state and synchronization type, label $A$ covers label $B'$ if every point of $B'$ has a witness in $A$ at the same remaining driving time, with at least as much energy and no greater time or driver clocks. For two convex pieces it suffices to find one witness in $A$ for each vertex of $B'$. Convex combinations of those witnesses cover every interior point. Distinct discrete histories remain separate.
+
+The search maintains a feasible schedule as an upper bound and orders labels by a lower bound on completion time. Stored predecessor weights reconstruct the schedule represented by a terminal point. Exhausting all labels that can improve the incumbent certifies its objective up to the numerical tolerance. The appendix gives the bound, the completeness argument, and the conditions for termination.
+
+\subsection{Implementation used in the experiments}
+For the paper batch we used a functional implementation. It holds road position fixed within a label, advances by the greatest drive available at the lower energy endpoint, and reconstructs an earlier interruption where a clock requires one. At a station it selects a common predecessor when the clock slopes permit this reduction. Otherwise it samples three incoming energies and retains a continuous outgoing interval for each. The numerical comparisons and run times reported below refer to this implementation. The separate set-based solver certified its durations on all 43 base routes with partial charging and overnight synchronization, to within $10^{-6}$~h.
+
+\begin{thebibliography}{1}
+\bibitem[Goel and Irnich(2017)]{goel2017exact}
+Goel, A. and Irnich, S. (2017). An exact method for vehicle routing and truck driver scheduling problems. \emph{Transportation Science}, 51(2), 737--754.
+\end{thebibliography}
+\end{document}

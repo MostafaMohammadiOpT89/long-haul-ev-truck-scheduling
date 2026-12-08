@@ -1,0 +1,45 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage{amsmath,natbib,fancyhdr}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{Chapter 3}\fancyhead[R]{Version A}\fancyfoot[C]{\thepage}
+\setcounter{section}{2}
+\begin{document}
+% Alternative A. Insert in place of the existing SPPRC Framework section.
+\section{Scheduling on a prescribed route}\label{sec:spprc}
+
+The customer sequence fixes where the truck must travel. The scheduling decisions determine where it interrupts driving, how much energy it buys, and which charging stops coincide with a break or daily rest. We first express these decisions as a shortest path on an activity network. The formulation admits a continuum of charging amounts, each of which a scalar labeling algorithm could carry forward as a separate state. We therefore change how a label represents a partial schedule. One label carries a range of battery levels and the driver clocks attainable at each level. This change also affects how far the label can drive in one step.
+
+\subsection{From a route to an activity network}
+Replace each leg between consecutive route nodes by two intermediate states, following the activity-network construction of \citet{goel2017exact}. From the first state the truck can drive; from the second it can take a break or daily rest before resuming driving. Either state permits a visit once the remaining driving time on the leg reaches zero. A customer visit adds its service duration. At a station the truck can charge before starting the next leg. Starting a leg reserves the energy needed to reach its end. The origin label has a full battery and a fully rested driver. The objective is the earliest feasible arrival at the destination.
+
+A physical state records time $T$, two driving clocks $D_R,D_B$, and two elapsed clocks $E_R,E_B$. Subscripts $R$ and $B$ refer to the most recent daily rest and qualifying break, respectively; a daily rest also resets the break clocks. Write $C=(D_R,D_B,E_R,E_B)$ and let $M_k$ be the corresponding regulatory limit. With $\ell$ hours left on the leg, the maximum uninterrupted drive from a feasible state is
+\[
+                 d(C,\ell)=\min\{\ell,\min_k(M_k-C_k)\}.
+\]
+The same physical limit applies to the electric truck. The complication is that a partial electric schedule can reach the same position with several combinations of battery energy and clock values.
+
+\subsection{Moving a family of schedules along a leg}
+Let $s$ denote available energy after the current leg's reservation. A functional label stores an interval $I=[a,b]$ together with $T(s)$ and $C_k(s)$. Each resource curve has the form $\max\{u,v+\rho s\}$ on its domain, where $\rho$ is the reciprocal of charging power. Thus all clocks are known for a given $s$, including clocks that are constant on part or all of $I$.
+
+The physical driving limit $d(C(s),\ell)$ can vary across $I$. Advancing every choice by its own limit would put the truck at different positions on the leg. Instead, the functional extension advances the label by the common increment $\Delta_L=d(C(a),\ell)$, clipped below at zero. The lower endpoint has the smallest clock values. For an energy choice with less driving available, the extension can therefore pass the position where an interruption was due. If a break or rest follows, let
+\[
+             \omega(s)=\max\{0,\max_k[C_k(s)+\Delta_L-M_k]\}.
+\]
+Place that interruption $\omega(s)$ hours of driving before the provisional endpoint, then drive the remaining $\omega(s)$ hours. This is admissible only within the uninterrupted driving suffix and only when the clocks permit the interruption at its reconstructed position. A route-node visit requires all relevant windows to hold there. The extension thus keeps a common position while allowing the physical break position to vary with energy.
+
+\subsection{Selecting charging amounts}
+Let $s$ and $y$ be arrival and departure energy at a station, with $s\le y\le B$, and let $h$ be the time available in an eligible break or rest already counted in the schedule. Without overlap, $h=0$. The additional route time is $[\rho(y-s)-h]_+$, where $[x]_+=\max(0,x)$. Charging beyond the minimum interruption duration extends that interruption. The elapsed clocks reset by the synchronized event remain at zero.
+
+Fix $y$. Arriving with less energy requires more charging here but may have saved time earlier. On a piece where $T(s)=c+\rho s$ and charging uses at least the available overlap, the departure time is $c+\rho y-h$ for every admissible $s$. The driver clocks determine which of these departures is preferable. Split the arrival interval at its curve breakpoints and by synchronization regime. Where one incoming choice minimizes all relevant resources jointly, retain that choice as a function of $y$. Evaluate a full battery separately because it may be reached before the interruption ends. On each affine piece the sufficient slope condition is that the larger of the two driving-clock slopes does not exceed the slope of any elapsed clock that remains active. The detailed selection formulas are deferred to the appendix.
+
+When different incoming choices favor different clocks, the implementation used in the experiments evaluates the two endpoints and the midpoint of that incoming piece. Each retained choice still permits a continuous range of departure energies. This fallback can omit an interior trade-off. Separate exact searches certified the resulting durations on the 43 base instances with partial charging and overnight synchronization.
+
+\subsection{Feasibility, dominance, and search}
+Intersect each energy domain with the applicable resource windows and discard empty pieces. At the same activity state and leg position, compare labels with the same synchronization opportunity. To discard a label, every energy choice it represents must be covered by one jointly attainable state of the other label with at least as much energy, no greater time or driver clocks, and at least as much uninterrupted driving available for positioning an interruption. For the implemented piecewise-affine comparison it suffices to test the endpoints of every common affine piece. The search orders labels by earliest represented time plus unavoidable remaining driving and service. Stored predecessor choices reconstruct a single schedule, which is checked against the physical constraints.
+
+\begin{thebibliography}{1}
+\bibitem[Goel and Irnich(2017)]{goel2017exact}
+Goel, A. and Irnich, S. (2017). An exact method for vehicle routing and truck driver scheduling problems. \emph{Transportation Science}, 51(2), 737--754.
+\end{thebibliography}
+\end{document}

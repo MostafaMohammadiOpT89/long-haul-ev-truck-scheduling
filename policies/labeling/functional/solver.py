@@ -1,12 +1,14 @@
 """Label setting on Figure 1, using the functional REFs in Tables 3-5."""
 from dataclasses import dataclass, replace
+from bisect import bisect_left
 import heapq
 import itertools
 import time
 
-from .resources import (BREAK, REST, SPEED, EPS, LIMITS, TIME, ELAPSED_R, ELAPSED_B,
+from .resources import (BREAK, REST, SPEED, EPS, LIMITS, TIME, DRIVE_B, ELAPSED_R, ELAPSED_B,
                         UnsupportedChargingInterval,
-                        Curve, ZERO, knots, residual, window, restrict_leq, charge_interval, sample_charge_interval)
+                        Curve, ZERO, knots, residual, window, restrict_leq, charge_interval,
+                        direct_charge_breakpoints, sample_charge_interval)
 
 
 @dataclass(slots=True, eq=False)
@@ -55,7 +57,7 @@ class Solver:
             raise ValueError(f"Unknown charging policy: {policy}")
         if min(capacity, power, consumption) <= 0:
             raise ValueError("Capacity, power and consumption must be positive")
-        if charging_fallback not in {"stop", "sample"}:
+        if charging_fallback not in {"stop", "sample", "breakpoints", "multistation"}:
             raise ValueError(f"Unknown charging fallback: {charging_fallback}")
         self.charging_fallback = charging_fallback
         self.fallback_count, self.first_fallback_diagnostic = 0, None
@@ -113,6 +115,33 @@ class Solver:
                               resources=tuple(c.shift(energy, self.rho) for c in label.resources),
                               suffix=label.suffix.shift(energy, self.rho)))
 
+    def charging_breakpoints(self, label, lower, upper, overlap, context):
+        """Consider each target before another break/rest, with the selected charging rule."""
+        driving = service = 0.0
+        choices = set()
+        station_positions = [0.0]  # cumulative energy use at charging opportunities
+        multistation = self.charging_fallback == "multistation"
+        for i in range(label.node, len(self.route.driving)):
+            driving += self.route.driving[i]
+            service += self.route.nodes[i + 1].service
+            energy = driving * SPEED * self.consumption
+            later_energy = max(0.0, energy - self.capacity)
+            if (station_positions[-1] < later_energy - EPS or driving > LIMITS[DRIVE_B] + EPS
+                    or driving + service > LIMITS[ELAPSED_B] + EPS):
+                break
+            target = self.capacity if self.policy == "full" else min(energy, self.capacity)
+            if self.policy == "full":
+                # Starting full, all subsequent top-ups telescope to consumption
+                # up to the last refill. Choose the earliest viable last station.
+                index = bisect_left(station_positions, later_energy - EPS)
+                later_energy = station_positions[index]
+            choices.update(direct_charge_breakpoints(label.resources, lower, upper, self.capacity,
+                                                     self.rho, overlap, context, driving,
+                                                     service + self.rho * later_energy, target))
+            if multistation and self.route.nodes[i + 1].station:
+                station_positions.append(energy)
+        return choices
+
     def charge(self, label):
         # With enough energy for the rest of the route, charging cannot improve
         # any resource. This also makes the diesel reference entirely scalar.
@@ -167,8 +196,11 @@ class Solver:
                 self.fallback_count += 1
                 if self.first_fallback_diagnostic is None:
                     self.first_fallback_diagnostic = exc.diagnostic
+                choices = ()
+                if self.charging_fallback in {"breakpoints", "multistation"}:
+                    choices = self.charging_breakpoints(label, lower, upper, overlap, context)
                 pieces = sample_charge_interval(label.resources, lower, upper, self.capacity, self.rho,
-                                                overlap, context, full=self.policy == "full")
+                                                overlap, context, full=self.policy == "full", extra_choices=choices)
             for piece in pieces:
                 domain = window(piece.resources, piece.lower, piece.upper, self.rho)
                 if domain is None:

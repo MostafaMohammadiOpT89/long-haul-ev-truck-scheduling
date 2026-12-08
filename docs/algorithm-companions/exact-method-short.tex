@@ -1,0 +1,125 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=24mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[T1]{fontenc}
+\newcommand{\PP}{\mathcal P}
+\newcommand{\ch}{P^{\mathrm{ch}}}
+\newcommand{\soc}{S}
+\newtheorem*{prop}{Proposition}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\begin{document}
+\section*{Exact labeling on the activity network}
+The activity network already specifies where a driver can drive, serve a
+customer, charge, or interrupt a leg. The difficulty is deciding how much to
+charge. Two prefixes reaching a station with the same battery level can leave
+different amounts of driving and working time. We keep those quantities
+together until the continuation determines which prefix is preferable.
+Once the activity sequence and the branch of each charging rule are fixed,
+minimizing arrival time is a linear program. The labeling algorithm builds
+its feasible states one activity at a time.
+
+At an activity node, a label consists of the available charging overlap
+(none, break, or daily rest) and a convex polytope $\PP$ of states
+\[
+ z=(t,D_R,D_B,E_R,E_B,S,\ell).
+\]
+Here $t$ is route time, $D_R,D_B$ and $E_R,E_B$ are the driving and elapsed
+clocks since the last daily rest and break, respectively, $S$ is available
+energy, and $\ell$ is driving time left on the current leg. A point in $\PP$
+gives all seven values for the \emph{same} prefix. We store a polytope by
+its vertices. Its interior also represents attainable states.
+
+\textbf{Extending a label.}
+For an activity $a$ leading to node $j$, let $u$ be its continuous decision,
+$U_a(z)$ its admissible range, $f_a$ its resource extension, and $W_j$ the
+battery, time and driver windows. On each affine branch form
+\begin{equation}
+ \PP'=\bigl\{z'\in W_j\mid
+     \exists\,z\in\PP,\ u\in U_a(z)\ \text{with }z'=f_a(z,u)\bigr\}.
+ \label{eq:ext}
+\end{equation}
+For example, a station admits any purchase $0\le q\le B-S$ under partial
+charging. Write $h$ for the duration of an eligible colocated break or rest
+already counted in $t$, or zero for ordinary charging. Then
+\[
+  S'=S+q,\qquad t'=t+w,\qquad w=\max\{0,q/\ch-h\}.
+\]
+Split at $q=\ch h$. On each side the time, battery and clock updates are
+affine. A clock reset by the synchronized interruption stays at zero, each
+other elapsed clock increases by $w$, and driving clocks stay fixed. Equation
+\eqref{eq:ext} carries all feasible pairs $(S,q)$ through the extension.
+For full charging use the two choices of passing or filling the battery.
+
+\textbf{Labeling algorithm.}
+Initialize the origin with the single state $(0,0,0,0,0,B,0)$ and no overlap.
+Take an unprocessed label, extend it along every allowed activity arc, and
+insert each nonempty successor. Keep separate labels for separate branches.
+At the same activity node with the same overlap, a label contained in another
+may be discarded. Repeat until no label remains to process. Minimize $t$ over
+the destination labels and follow the predecessor choices to recover a
+schedule. If all destination labels are empty, the route is infeasible.
+
+\begin{prop}
+For the fixed-route model with a finite horizon, constant charging power and
+the stated activity and clock rules, this algorithm attains the minimum
+feasible route duration whenever a feasible schedule exists.
+\end{prop}
+
+\newpage
+\section*{Appendix. Resource extensions and exactness}
+\textbf{Physical activities.}
+Starting leg $(i,j)$ requires $S\ge\alpha d_{ij}$, reserves its energy by
+setting $S'=S-\alpha d_{ij}$, and sets $\ell'=t_{ij}$. Driving for
+$\delta$ adds $\delta$ to $t$ and all four clocks and subtracts it from
+$\ell$. Thus $0\le\delta\le g(z)$, where $g(z)$ is the minimum of $\ell$,
+the remaining horizon, and the four clock slacks. A break adds
+$t_{\mathrm{break}}$ to $t$ and $E_R$ and sets $D_B=E_B=0$.
+A daily rest adds $t_{\mathrm{rest}}$ to $t$ and resets all four clocks.
+Visiting $j$ requires $\ell=0$ and adds its service time to $t,E_R,E_B$.
+There is no energy deduction on the drive after reservation. A synchronized
+charge uses the preceding interruption at the same station, without
+intervening driving or service. This is the zero elapsed-clock face for that
+interruption. Charging consumes its overlap. Overnight charging uses this
+face only when the policy permits it.
+
+\textbf{Proof of the proposition.}
+First allow the entire interval $[0,g(z)]$ on a drive arc. The origin label
+represents the unique initial state. Suppose that every point of a label has
+a feasible prefix. On an affine branch, the predecessor, decision and
+successor triples in \eqref{eq:ext} satisfy linear equalities and
+inequalities. Projecting onto $z'$ gives another polytope. Every point of it
+has a predecessor and a legal decision, so every represented point is
+attainable. Conversely, take any feasible schedule and split it at route
+nodes and interruptions. Its driving durations and charging quantities meet
+the arc conditions and therefore survive each projection along its path.
+An interruption at a station can occur at the end of its incoming leg.
+Zero driving permits an interruption at the current position.
+This establishes both directions by induction. Containment is safe because
+the covering label can use the very same state and continuation.
+There are finitely many route legs. Every cycle within a leg includes a
+positive-duration break or daily rest, so the horizon bounds their number.
+There are finitely many branches at each extension. The minimum of $t$ on a
+nonempty terminal polytope is attained at a vertex. These facts establish
+termination and optimality. \hfill$\square$
+
+\textbf{Reductions in the implementation.}
+The exact solver retains $\delta=0$ and the pointwise maximum $\delta=g(z)$.
+Within one leg there is no service or charger. If a schedule interrupts
+strictly between the current position and $g(z)$, drive to $g(z)$ first.
+Replace all intervening interruptions by one rest there if any was a rest,
+and otherwise by one break. At that position the paid time and clocks are no
+larger, energy agrees, and events at the position itself can be preserved.
+The suffix remains feasible. Immediate interruptions are available explicitly.
+The active term in $g$ partitions the label into affine pieces. During
+synchronized charging one may also use all available free energy up to
+capacity. This costs no time and can only reduce later purchases.
+
+The implementation can discard a label if every point has a witness in one
+other label at the same activity node, with the same overlap and $\ell$, no
+larger time or driver clocks, and at least as much energy. Convexity permits
+testing its vertices for such witnesses. These reductions accelerate the
+search. The proposition already follows using the unrestricted drive and
+simple containment above. The implemented optimality tolerance is
+$10^{-6}$ hours.
+\end{document}

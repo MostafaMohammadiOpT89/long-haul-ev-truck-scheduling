@@ -65,6 +65,30 @@ def draw_sensitivity(ax, parameter, stats, cohort, index, ymax):
               frameon=False, fontsize=9.5, handlelength=1.6, labelspacing=.35, borderaxespad=.5)
 
 
+def write_base_table(summary, folder):
+    lines = [r"\begin{table}[htbp]", r"\centering",
+             r"\caption{Base-case route-time comparison of partial-charging electric schedules with the diesel reference.}",
+             r"\label{tab:conditions_base}", r"\small", r"\setlength{\tabcolsep}{4pt}",
+             r"\begin{tabular}{@{}lrrrrrr@{}}", r"\toprule",
+             r"Route class & $n$ & \multicolumn{2}{c}{Mean route time (h)} & \multicolumn{2}{c}{Penalty (\%)} & Mean extra time \\",
+             r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}",
+             r" & & Diesel & Electric & Mean & P90 & (min) \\", r"\midrule"]
+    for row in summary.itertuples():
+        cells = [NAMES[row.route_class], str(row.n), f"{row.diesel_hours:.2f}",
+                 f"{row.electric_hours:.2f}", f"{row.mean_gap_pct:.2f}",
+                 f"{row.p90_gap_pct:.2f}", f"{row.mean_gap_minutes:.1f}"]
+        if row.route_class == "all":
+            lines.append(r"\midrule")
+            cells = [r"\textbf{" + cell + "}" for cell in cells]
+        lines.append(" & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}", r"\par\smallskip",
+              r"\begin{minipage}{\linewidth}\footnotesize",
+              r"Each instance receives equal weight. Percentage penalties are calculated as $100(T_i^{\mathrm{EV}}-T_i^{\mathrm{D}})/T_i^{\mathrm{D}}$ before averaging. Extra time is electric minus diesel duration.",
+              r"P90 denotes the empirical 90th percentile of instance-level percentage penalties, using linear interpolation.",
+              r"\end{minipage}", r"\end{table}", ""]
+    (folder / "base_case.tex").write_text("\n".join(lines), encoding="utf-8")
+
+
 def main():
     TABLE.mkdir(parents=True, exist_ok=True)
     ev, base = load_pairs()
@@ -74,6 +98,7 @@ def main():
                             for c in [*CLASSES, "all"]])
     generate_overnight(base, OUT)
     summary.to_csv(TABLE / "base_case.csv", index=False)
+    write_base_table(summary, TABLE)
     stats.to_csv(TABLE / "sensitivity.csv", index=False)
     base.to_csv(TABLE / "base_pairs.csv", index=False)
     pd.concat([f.assign(varied_parameter=p) for p, f in frames.items()]).to_csv(TABLE / "sensitivity_pairs.csv", index=False)

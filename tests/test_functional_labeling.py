@@ -13,7 +13,7 @@ from experiments.results import validate_labeling_clocks, validate_result
 from policies.labeling.functional.network import Node, Route, load_route
 from policies.labeling.functional.resources import (
     Curve, ZERO, LIMITS, EPS, charge_interval, residual, restrict_leq,
-    UnsupportedChargingInterval, sample_charge_interval,
+    UnsupportedChargingInterval, sample_charge_interval, direct_charge_breakpoints,
 )
 from policies.labeling.functional.solver import Label, Solver, dominates
 from policies.labeling.functional.schedule import reconstruct
@@ -94,6 +94,65 @@ def test_sampled_fallback_uses_valid_scalar_refs_without_combining_histories():
             assert [c.value(outgoing, rho) for c in p.resources] == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("service,shift,arrival,duration", [
+    (1.90, 0., 375., 36.55), (1.88, 0., 373., 36.53), (1.90, .10, 365., 36.55)])
+def test_downstream_breakpoint_recovers_certified_schedule(service, shift, arrival, duration):
+    from analysis.methodology.three_point_counterexample import example_route, CAPACITY, POWER, CONSUMPTION
+
+    solver = Solver(example_route(service, shift), CAPACITY, POWER, CONSUMPTION, charging_fallback="breakpoints")
+    best, completed, _ = solver.solve()
+    assert completed and solver.fallback_count > 0
+    timeline, _ = reconstruct(best, solver)
+    validate_labeling_clocks(timeline)
+    at_b = next(event for event in timeline if event.get("cs_node") == "B")
+    assert at_b["arrival_soc_min_kWh"] == pytest.approx(arrival)
+    assert timeline[-1]["end_time"] == pytest.approx(duration)
+
+
+def test_full_charge_lookahead_uses_saturation_and_break_reset():
+    resources = (Curve(15), Curve(2), ZERO, Curve(8), Curve(6))
+    # After a synchronized break, elapsed_B starts at zero. The minimum
+    # incoming level allows a full charge and a 3 h drive with 1 h service
+    # exactly at elapsed_R=13. At 425 kWh the entire charge fits the break.
+    args = (resources, 200., 475., 500., .01)
+    assert direct_charge_breakpoints(*args, .75, "break", 3., 1., 500.) == pytest.approx([325., 475., 425.])
+    assert direct_charge_breakpoints(*args, 0., None, 3., 1., 500.) == []
+    assert direct_charge_breakpoints(*args, .75, "break", 3., 1., 501.) == []
+
+
+def test_multistation_rule_finds_three_kwh_on_the_route():
+    from analysis.methodology.direct_breakpoint_counterexample import route, CAPACITY, POWER, CONSUMPTION
+
+    solver = Solver(route(2.35), CAPACITY, POWER, CONSUMPTION, charging_fallback="multistation")
+    label, completed, _ = solver.solve()
+    assert completed and label is not None
+    events, _ = reconstruct(label, solver)
+    validate_labeling_clocks(events)
+    at_b = next(event for event in events if event.get("cs_node") == "B")
+    assert at_b["arrival_soc_min_kWh"] == pytest.approx(3.)
+    assert events[-1]["end_time"] == pytest.approx(36.95)
+
+
+@pytest.mark.parametrize("policy,expected", [("partial", 115.), ("full", 145.)])
+def test_multistation_breakpoints_account_for_later_purchases(policy, expected):
+    # The target uses 360 kWh and the battery holds 250. Partial charging
+    # needs 110 kWh later. Full charging requires a 140 kWh refill at A.
+    route = Route((Node("S", True), Node("A", True), Node("B", True), Node("D")), (1.4, .7, 1.5))
+    solver = Solver(route, 250., 100., 5 / 3, policy=policy, charging_fallback="multistation")
+    label = Label(0, "original", 0., 0., 250., (ZERO, ZERO, ZERO, Curve(7.7), ZERO), sync_kind="break")
+    levels = solver.charging_breakpoints(label, 0., 250., .75, "break")
+    assert any(abs(x - expected) < 1e-8 for x in levels)
+    # Even after visiting B, a last leg longer than the battery range is impossible.
+    beyond_range = Route(route.nodes, (.5, .7, 2.55))
+    truncated = Route(route.nodes[:-1], (.5, .7))
+
+    def candidates(instance):
+        scan = Solver(instance, 250., 100., 5 / 3, policy=policy, charging_fallback="multistation")
+        return scan.charging_breakpoints(label, 0., 250., .75, "break")
+
+    assert candidates(beyond_range) == candidates(truncated)
+
+
 @pytest.mark.parametrize("instance,reference_hours", [
     ("short_cl3_cu5_Balanced", 44.32082049039556),
     ("short_cl3_cu10_Balanced", 44.202309940528814),
@@ -116,6 +175,12 @@ def test_strict_plan_and_sampled_plan_have_distinct_identities():
     assert strict["run_id"] != sampled["run_id"]
     assert validate_job(strict) == strict
     assert validate_job(sampled) == sampled
+    revised = make_job("short_cl1_cu2", labeling_algorithm="functional", charging_fallback="breakpoints")
+    assert revised["run_id"] not in (strict["run_id"], sampled["run_id"])
+    assert validate_job(revised) == revised
+    multi = make_job("short_cl1_cu2", labeling_algorithm="functional", charging_fallback="multistation")
+    assert multi["run_id"] not in (strict["run_id"], sampled["run_id"], revised["run_id"])
+    assert validate_job(multi) == multi
 
 
 @pytest.mark.parametrize("termination", ["unsupported_methodology", "heuristic_no_solution"])
@@ -318,6 +383,8 @@ def test_analysis_retains_functional_solver_identity():
     assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling_sample"
     row["charging_fallback"] = "stop"
     assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling"
+    row["charging_fallback"] = "breakpoints"
+    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling_breakpoints"
 
 
 def test_no_energy_feasibility_is_not_a_completed_solution():

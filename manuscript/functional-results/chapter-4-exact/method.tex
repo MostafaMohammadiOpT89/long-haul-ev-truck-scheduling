@@ -1,0 +1,204 @@
+% Main-text fragment. Use the manuscript's existing natbib, amsmath, amsthm,
+% booktabs, tikz (arrows.meta), algorithm, algpseudocode and proposition environment.
+\section{An exact labeling algorithm for electric truck driver scheduling}
+\label{sec:exact4}
+
+A charging decision affects both the truck's range and the driver's remaining working time. Even two schedules that leave a station at the same time with the same battery level can allow different continuations. One driver may have more driving time left before the next daily rest, while the other has more working time left before the next break. The algorithm must preserve this distinction until the remaining route determines which schedule is preferable.
+
+We formulate the electric vehicle truck driver scheduling problem (EVTDSP) as a shortest path problem with resource constraints (SPPRC). We first describe the activity network and the resource updates for a single schedule, building on the driver scheduling framework of \citet{goel2017exact}. We then show how to apply the same updates to a set of schedules at once. This second step makes continuous driving and charging decisions compatible with a finite labeling algorithm. Appendix~\ref{app:exact4} gives the proofs.
+
+\subsection{The activity network and the shortest path problem}
+\label{sec:exact4-network}
+
+The route graph $\mathcal G=(\mathcal N,\mathcal A)$ gives the prescribed order of the origin $o$, customer nodes $\mathcal N^C$, charging stations $\mathcal N^S$, and destination $d$. A leg $(i,j)\in\mathcal A$ has driving time $t_{ij}$, distance $d_{ij}$ and energy demand $e_{ij}=\alpha d_{ij}$. Customer $j$ requires uninterrupted service of duration $s_j$. We set $s_j=0$ at stations and at the destination. The truck starts full, with capacity $B$. It may pass a station or charge there at constant power $P^{\mathrm{ch}}$. The objective is to minimize arrival time at $d$. Travel times and service durations are fixed, and customers have no time windows.
+
+We replace each leg $(i,j)$ by two intermediate nodes in the activity network $\widetilde{\mathcal G}$. At $\tilde n^{\rm fit}_{ij}$ the driver may drive. At $\tilde n^{\rm dull}_{ij}$ the driver may take a break or daily rest. Once the leg is complete, either state admits a visit to $j$. Figure~\ref{fig:exact4-network} shows one such leg. The intermediate nodes specify an activity, while a resource records the truck's position along the leg. A single driving arc therefore represents every admissible driving duration, including an interruption at either endpoint.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,
+  act/.style={->,semithick}, loc/.style={draw,circle,minimum size=7mm},
+  state/.style={draw,rounded corners=2pt,minimum width=17mm,minimum height=7mm,fill=black!5},
+  lab/.style={font=\footnotesize,fill=white,inner sep=1.5pt}]
+  \node[loc] (i) at (0,0) {$i$};
+  \node[state] (f) at (5.0,0.95) {$\tilde n^{\rm fit}_{ij}$};
+  \node[state] (u) at (5.0,-0.95) {$\tilde n^{\rm dull}_{ij}$};
+  \node[loc] (j) at (10.0,0) {$j$};
+  \draw[act] (i) -- node[lab,above,sloped]{start} (f);
+  \draw[act,dashed] (i) -- node[lab,below,sloped]{start (nonstation)} (u);
+  \draw[act] ([xshift=-3mm]f.south) -- node[lab,left]{drive $\Delta$} ([xshift=-3mm]u.north);
+  \draw[act] ([xshift=3mm]u.north) -- node[lab,right]{break or rest} ([xshift=3mm]f.south);
+  \draw[act] (f) -- node[lab,above,sloped]{visit, $\ell=0$} (j);
+  \draw[act] (u) -- node[lab,below,sloped]{visit, $\ell=0$} (j);
+\end{tikzpicture}
+\caption{Activity states on a single leg. At a station, charging precedes the start of the next leg. A break or rest taken there before charging can be placed at the end of the incoming leg.}
+\label{fig:exact4-network}
+\end{figure}
+
+Following the SPPRC terminology of \citet{irnich2005shortest}, let $f_a$ denote the resource extension function on activity arc $a$. Write the resource vector in the compact form
+\begin{equation}
+ z=(t,D_R,D_B,E_R,E_B,S,\ell).
+ \label{eq:exact4-z}
+\end{equation}
+Here $t$ is route time. $D_R,E_R$ are driving and elapsed time since the last daily rest, and $D_B,E_B$ are driving and elapsed time since the last break or daily rest. $S$ denotes available battery energy in kWh and $\ell$ is the remaining driving time on the current leg, corresponding to $\mathrm{SOC}$ and $\mathrm{timeToNext}$ in the resource formulation. At a route node, $S$ is the physical battery level and $\ell=0$.
+
+Let $H=T^{\rm horizon}$ and abbreviate the four upper limits by $\bar D_R,\bar D_B,\bar E_R,\bar E_B$. In the base setting these are $9$, $4.5$, $13$ and $6$ hours, respectively, with $H=168$ hours. Write $b=t_{\rm break}$ and $r=t_{\rm rest}$ for the minimum durations, $0.75$ and $11$ hours. All time resources are nonnegative, $t\le H$, each clock respects its upper limit, and $0\le S\le B$. On leg $(i,j)$, $0\le\ell\le t_{ij}$. Denote these windows at activity node $\nu$ by $W_\nu$.
+
+A feasible solution consists of an $o$--$d$ activity path $a_1,\ldots,a_m$ and feasible drive and charge decisions $u_k$ on its arcs. Starting with $z_0=(0,0,0,0,0,B,0)$, the states must satisfy
+\begin{equation}
+ z_k=f_{a_k}(z_{k-1},u_k),\qquad z_k\in W_{\nu_k}\quad(k=1,\ldots,m).
+ \label{eq:exact4-path}
+\end{equation}
+Here $\nu_k$ is the head of $a_k$. The shortest path minimizes the time coordinate $t_m$. The following extensions specify the admissible decisions and when charging can overlap an interruption.
+
+\subsection{Resource extensions for a single schedule}
+\label{sec:exact4-refs}
+
+Starting a leg reserves $e_{ij}$ units of energy. The test $S\ge e_{ij}$ is sufficient for the entire leg because all charging opportunities are route nodes and energy use grows with distance. During the leg, $S$ therefore denotes the energy that will remain upon arrival at $j$. The physical battery level at an intermediate position is $S+\alpha v\ell$, where $v$ is driving speed. Table~\ref{tab:exact4-ref} gives the five extensions that do not involve charging.
+
+\begin{table}[htbp]
+\centering
+\caption{Resource updates for one activity. Only coordinates that change are shown. All successor states must satisfy their windows.}
+\label{tab:exact4-ref}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Activity & Condition & Updated coordinates\\
+\midrule
+Start $(i,j)$ & $S\ge e_{ij}$ & $S'=S-e_{ij},\quad \ell'=t_{ij}$\\
+Drive $\Delta$ & $0\le\Delta\le g(z)$ & $t'=t+\Delta,\quad \ell'=\ell-\Delta$\\
+ & & $D'_k=D_k+\Delta,\quad E'_k=E_k+\Delta,\ k\in\{R,B\}$\\
+Break & & $t'=t+b,\quad E'_R=E_R+b,\quad D'_B=E'_B=0$\\
+Daily rest & & $t'=t+r,\quad D'_R=D'_B=E'_R=E'_B=0$\\
+Visit $j$ & $\ell=0$ & $t'=t+s_j,\quad E'_R=E_R+s_j,\quad E'_B=E_B+s_j$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For a given state, the longest feasible uninterrupted drive is
+\begin{equation}
+ g(z)=\min\{\ell,\,H-t,\,\bar D_R-D_R,\,\bar D_B-D_B,\,
+                         \bar E_R-E_R,\,\bar E_B-E_B\}.
+ \label{eq:exact4-g}
+\end{equation}
+In the physical formulation $\Delta$ is the duration of one uninterrupted drive. A drive, break, and further drive are three successive arcs. The choice $\Delta=0$ allows the driver to take an interruption at the current position.
+
+\paragraph{Charging and synchronization.}
+At a station with arrival energy $S$, let $q$ be the energy purchased. Partial charging permits $0\le q\le B-S$. Under full charging the driver may pass or choose $q=B-S$. Suppose a break or daily rest has just been taken at this station and its minimum duration already contributes to $t$. Charging can use this time once. We retain the type of the most recent available interruption, $\eta\in\{\varnothing,\mathrm{break},\mathrm{rest}\}$. A break overlap requires $\eta=\mathrm{break}$ and $E_B=0$. A rest overlap requires $\eta=\mathrm{rest}$ and $E_R=0$, and is available only if overnight charging is enabled. These conditions exclude an interruption followed by positive driving or service. An ordinary charge is also available. A pass involves no purchase.
+
+Let $h=0$ for an ordinary charge, $h=b$ for a charge during a break and $h=r$ for a charge during a daily rest. The additional time is
+\begin{equation}
+ w=\max\{0,q/P^{\rm ch}-h\},\qquad t'=t+w,\qquad S'=S+q.
+ \label{eq:exact4-charge}
+\end{equation}
+Both driving clocks stay fixed. The elapsed clocks after charging are
+\begin{equation}
+ (E'_R,E'_B)=
+ \begin{cases}
+   (E_R+w,E_B+w), &\text{ordinary charge},\\
+   (E_R+w,0),      &\text{charge during a break},\\
+   (0,0),          &\text{charge during a daily rest}.
+ \end{cases}
+ \label{eq:exact4-sync}
+\end{equation}
+For example, if a 60-minute charge starts with a 45-minute break, the stop lasts 60 minutes. Only 15 minutes need to be added after the break has been counted. The elapsed clock since the break is zero on departure, and the daily elapsed clock counts the entire hour. This convention also applies when charging extends a daily rest. The charging extension consumes its overlap and the start extension then reserves the energy for the outgoing leg.
+
+\subsection{From single schedules to set-valued labels}
+\label{sec:exact4-sets}
+
+Equations~\eqref{eq:exact4-path}--\eqref{eq:exact4-sync} describe a feasible schedule once its decisions are given. A labeling algorithm must also represent the decisions that are still open. At a station, many combinations of arrival energy $S$ and purchase $q$ can give the same departure energy $S+q$. Each combination inherits its own driver clocks. Selecting the earliest departure at each energy level can discard the only prefix that allows a later break or rest to be reached in time.
+
+We therefore associate a label $L=(\nu,\eta,\mathcal P)$ with an activity node $\nu$, an interruption type $\eta$, and a convex polytope $\mathcal P$ of resource vectors~\eqref{eq:exact4-z}. Each point of $\mathcal P$ gives seven jointly attainable values for a single prefix. We store a polytope by its vertices, so its entire interior remains available for future extensions. Different activity histories and different affine branches may give several labels at the same node. Each is kept separately.
+
+Consider an activity arc $a=(\nu,\nu')$ and one of its affine branches $c$. Let $U_{a,c}(z)$ describe the admissible decisions on that branch, including its overlap eligibility, and let $f_{a,c}$ be the corresponding update. A successor label has region
+\begin{equation}
+ \mathcal P'=\{\,z'\in W_{\nu'}\mid
+   \exists\,z\in\mathcal P,\ \exists\,u\in U_{a,c}(z)
+   \text{ such that } z'=f_{a,c}(z,u)\,\}.
+ \label{eq:exact4-set}
+\end{equation}
+The calculation has three steps. Start with the current set and introduce the decision for this arc. Intersect with the inequalities that make that decision feasible. Apply the resource updates and keep the seven successor coordinates. This last step is a projection. It removes the temporary decision from the label while preserving the combinations of resources it can produce.
+
+At a charger, for instance, introduce $q$ alongside $z$, impose $0\le q\le B-S$, and divide the resulting set at $q=P^{\rm ch}h$. Below this boundary $w=0$, and above it $w=q/P^{\rm ch}-h$. On either side both the clock and the battery updates are affine. At the next station we introduce a fresh purchase variable. Consequently the number of coordinates passed between labels stays at seven, however many stations the route visits.
+
+\paragraph{How a later constraint selects an interior charge.}
+Suppose a truck reaches station B with $x\in[0,5]$ kWh and can also charge at C before taking a required break at E. Driving from B to E consumes 433 kWh. The battery holds 420 kWh. The stations supply 1,000 kW, and the six-hour elapsed limit leaves 0.43 h for charging at B and C together. For the combined purchase $q_B+q_C$, every feasible continuation satisfies
+\[
+          433-x\ \le\ q_B+q_C\ \le\ 430 .
+\]
+Thus every arrival that can reach E on this continuation satisfies $x\ge3$ kWh. If B--C consumes 23 kWh, a truck arriving at B with 3 kWh attains the boundary by buying 417 kWh at B and 13 kWh at C. It reaches E empty. If the preceding day also imposes $x\le3$, the two parts of the route select $x=3$ exactly. This level lies strictly inside the original interval. The set extension preserves the associated prefix through B and C. When the later clock window is imposed, the surviving states have predecessors satisfying the new bound on $x$. The earlier label need not have stored 3 kWh as a vertex.
+
+\begin{proposition}[Closure under extension]\label{prop:exact4-closure}
+For one activity branch, \eqref{eq:exact4-set} yields an empty set or a convex polytope. Under the unrestricted physical extensions, the union over the branches gives exactly the feasible successor states of the incoming label. Every point of a nonempty successor admits a predecessor and a feasible arc decision.
+\end{proposition}
+
+\subsection{Driving and charging choices in the implementation}
+\label{sec:exact4-reductions}
+
+The unrestricted extensions already provide an exact algorithm. Two reductions make the search smaller. First, on a driving arc we retain an immediate interruption or the longest drive possible from the particular state, so $\Delta\in\{0,g(z)\}$. Inside a leg there is no customer to serve or station at which to charge. An interruption taken strictly before the first binding limit can be moved forward on that leg without delaying the continuation. The value of $g$ is determined separately for each $z$. Partitioning $\mathcal P$ according to which of the six terms in \eqref{eq:exact4-g} is smallest makes the drive update affine on each piece.
+
+Second, a truck can use the charging energy available during an eligible interruption up to the battery capacity without increasing any clock. For a synchronized purchase, the following branches suffice:
+\begin{align}
+  P^{\rm ch}h\le q\le B-S
+     &\quad\text{with } w=q/P^{\rm ch}-h, \label{eq:exact4-paid}\\
+  q=B-S\le P^{\rm ch}h
+     &\quad\text{with } w=0. \label{eq:exact4-free}
+\end{align}
+The first branch includes taking exactly the available overlap and buying further energy if useful. The second applies when the battery can fill during the interruption. Passing is still a separate choice, and a positive full-policy purchase always satisfies $S+q=B$.
+
+\begin{proposition}[Reduction of the continuous choices]\label{prop:exact4-reduce}
+If the route admits an optimal schedule, it admits one using only $\Delta=0$ or $\Delta=g(z)$ on each drive arc and the charging branches \eqref{eq:exact4-paid}--\eqref{eq:exact4-free} for synchronized purchases.
+\end{proposition}
+
+\subsection{Feasibility and dominance}
+\label{sec:exact4-search}
+
+A label is feasible as long as some jointly attainable state satisfies the windows. A limit can cut through a label, in which case the algorithm retains the feasible part and computes its new vertices. At a visit, for example, it first intersects the incoming set with $\ell=0$ and then applies the service update and its clock limits. All comparisons are made at the same physical position and with compatible activity and synchronization choices.
+
+For two states $y,z$ at the same activity node and with the same $\eta$, write $y\preceq z$ if
+\begin{equation}
+ \ell_y=\ell_z,\qquad S_y\ge S_z,\qquad
+ (t,D_R,D_B,E_R,E_B)_y\ \le\ (t,D_R,D_B,E_R,E_B)_z
+ \label{eq:exact4-preceq}
+\end{equation}
+componentwise. A label $L_1$ dominates $L_2$ if every $z\in\mathcal P_2$ has a witness $y\in\mathcal P_1$ satisfying \eqref{eq:exact4-preceq}. This condition covers whole segments and faces. It also permits the witness to vary from one state to another.
+
+\begin{proposition}[Dominance]\label{prop:exact4-dom}
+At a common activity node and interruption type, it suffices to find a witness in the same convex set $\mathcal P_1$ for every vertex of $\mathcal P_2$. If all such witnesses exist, $L_2$ can be discarded without increasing the minimum route duration.
+\end{proposition}
+
+\subsection{The labeling algorithm and its optimality certificate}
+
+Algorithm~\ref{alg:exact4} processes labels in order of a lower bound on final route time. For state $z$ at $\nu$, let $d_\nu(z)$ be its remaining driving time, including the unfinished part of its current leg, and let $s_\nu$ be the total remaining service. A sufficient lower bound is
+\begin{equation}
+ \beta(L)=s_\nu+\min_{z\in\mathcal P}\{t+d_\nu(z)\}.
+ \label{eq:exact4-bound}
+\end{equation}
+The minimum is attained at a vertex. The implementation strengthens this bound using unavoidable interruptions and charging time, as detailed in Appendix~\ref{app:exact4-bound}. Any feasible schedule can initialize the incumbent. With no such schedule we start with $U=+\infty$.
+
+\begin{algorithm}[htbp]
+\caption{Exact labeling on the fixed route}\label{alg:exact4}
+\begin{algorithmic}[1]
+\State Initialize the queue with $(o,\varnothing,\{(0,0,0,0,0,B,0)\})$ and set the incumbent $U$.
+\While{the queue contains a live label with lower bound below $U$}
+  \State Extract a live label of smallest lower bound.
+  \For{each outgoing activity arc and each admissible branch}
+    \State Form the successor by \eqref{eq:exact4-set}. Skip it if its region is empty.
+    \If{the successor reaches $d$}
+      \State Minimize $t$ over its vertices. Save a better incumbent and its predecessor.
+    \ElsIf{its bound is below $U$ and no stored label dominates it}
+      \State Mark stored labels dominated by this successor and insert it in the queue.
+    \EndIf
+  \EndFor
+\EndWhile
+\State Return the incumbent schedule, or report infeasibility if $U=+\infty$.
+\end{algorithmic}
+\end{algorithm}
+
+For schedule recovery, each successor vertex records a feasible predecessor and the decision used on its branch. A predecessor can itself be a convex combination of vertices. Following those weights back to the origin recovers the driving durations, interruption positions and energy purchases for the same schedule. The implementation replays these activities to verify the clocks, battery balance and final duration.
+
+\begin{proposition}[Exactness]\label{prop:exact4-exact}
+For the fixed-route EVTDSP defined above, Algorithm~\ref{alg:exact4} terminates. In exact arithmetic it returns a minimum-duration schedule whenever a feasible schedule exists, and otherwise establishes infeasibility. The result holds for partial and full charging with either setting of daily-rest synchronization.
+\end{proposition}
+
+In computations the solver uses floating-point polyhedral operations and an absolute optimality tolerance of $10^{-6}$ hours. A completed feasible run reports the incumbent and its lower bound. If a time limit stops the search, the incumbent gives the best validated schedule found and the remaining gap quantifies what the search has yet to establish.

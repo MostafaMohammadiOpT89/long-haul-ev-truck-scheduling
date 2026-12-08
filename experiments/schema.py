@@ -11,7 +11,7 @@ from main_parameter_settings import BASE_SCENARIO, DIESEL_BATTERY_KWH, LABELING_
 
 METHODS = ("partial", "full", "heuristic_full", "heuristic_overlap", "diesel")
 LABELING_ALGORITHMS = ("legacy", "functional", "exact")
-CHARGING_FALLBACKS = ("sample", "stop")
+CHARGING_FALLBACKS = ("sample", "stop", "breakpoints", "multistation")
 SCHEMA_VERSION = 2
 
 

@@ -39,7 +39,7 @@ for tick in np.arange(0,limit+.01,tick_step):
     c.line(x,bottom,x,bottom-3)
     label(x,bottom-12,f"{tick:g}",8)
 c.line(left,bottom,right,bottom)
-label((left+right)/2,6,"Route-time premium relative to the exact schedule (%)")
+label((left+right)/2,6,"Route-time premium relative to partial-charging labeling (%)")
 label(403,144,"Mean premium")
 classes=[("short","Short","#007A78"),("med","Medium","#E5A34C"),("long","Long","#A195B8")]
 for i,(key,name,hex_color) in enumerate(classes):

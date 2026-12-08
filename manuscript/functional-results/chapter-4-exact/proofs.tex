@@ -1,0 +1,61 @@
+% Appendix fragment. Input after the main manuscript's \appendix.
+\section{Proofs for the exact labeling algorithm}\label{app:exact4}
+
+\subsection{Representation of feasible schedules}
+
+\begin{proof}[Proof of Proposition~\ref{prop:exact4-closure}]
+Fix one incoming polytope $\mathcal P$, one activity arc, and one branch of its update. Consider the triples $(z,u,z')$ in \eqref{eq:exact4-set}. Membership of $z$ in $\mathcal P$ and of $z'$ in $W_{\nu'}$ is given by linear inequalities. On a drive arc the inequalities $\Delta\ge0$ and $\Delta\le g(z)$ are linear when the latter is written as an upper bound for each term of \eqref{eq:exact4-g}. On a charging arc, $0\le q\le B-S$, the chosen side of $q=P^{\rm ch}h$, and any equality for full charging or overlap eligibility are linear. On a fixed branch the equation for $z'$ is affine. All resources and decisions are bounded. Hence the triples form an empty set or a polytope, including the possibility of a segment or a single point.
+
+Projecting these triples onto $z'$ gives precisely $\mathcal P'$. Every retained successor has a feasible triple as a witness. Conversely, every feasible decision from a state in $\mathcal P$ satisfies the constraints of its branch, so its successor belongs to the projection. Taking the union over branches gives the desired result. The argument applies separately to each activity history. Convex combinations are used only within a single branch and its convex incoming label.
+
+The same argument supplies witnesses for reconstruction. A convex combination of feasible successor triples has as its predecessor the same convex combination of their predecessors, and as its decision the same combination of their decisions. Thus a predecessor in the interior of an earlier polytope can be recovered from its vertices.
+\end{proof}
+
+\subsection{Moving an interruption and using a charging overlap}
+
+\begin{proof}[Proof of Proposition~\ref{prop:exact4-reduce}]
+Fix a feasible state $z$ at a driving decision and measure positions in driving hours from that state. Put $g=g(z)$. An immediate interruption is available through $\Delta=0$. Consider a feasible continuation whose first interruption occurs strictly between positions $0$ and $g$. The truck can reach position $g$ directly because all five time windows and the remaining leg length were used to define $g$. There is no service or charge in the open stretch. Compare the following two schedules at $g$, just before any activity the original continuation takes at $g$ itself.
+
+If the original continuation takes at least one daily rest inside the stretch, replace all its interruptions there by one rest at $g$. The replacement uses no more time, and the four driver clocks are zero after the rest. If all the original interruptions are breaks, replace them by one break at $g$. Daily driving is unchanged. Daily elapsed time includes only one break and is no larger than before, so it remains feasible also at the end of the new break. Both clocks since a break are zero. In either case, position and energy agree and the remaining horizon is at least as large. Keep the original activities at $g$, including any interruption intended to overlap a station charge. An additional overlap opportunity can be left unused. This reproduces a continuation that finishes no later.
+
+For a first drive of positive length with no interruption strictly before $g$, either it ends at $g$ or it can continue there without an intervening activity. The leg endpoint is among the terms defining $g$. Applying the preceding exchange to successive driving decisions gives a representative using only immediate or pointwise maximal drives. Each exchange settles a driving decision and consumes at least one original interruption in the altered stretch. There are finitely many route legs and interruptions under the horizon.
+
+For charging, suppose a partial purchase uses less than the already available overlap and the battery is not full. Increase it to $\min\{P^{\rm ch}h,B-S\}$. This leaves route time and all clocks unchanged and weakly increases available energy. To follow the original suffix, at each subsequent partial purchase buy only the amount still needed to reach its original departure energy, or pass if enough energy is already aboard. With a full-charge policy the truck can match a full departure with a weakly smaller purchase. The time and clock increments at subsequent charges are then no larger. Applying this choice at eligible stops gives \eqref{eq:exact4-paid}--\eqref{eq:exact4-free}. The driving exchange also works from every resulting state and preserves charging opportunities at route nodes. Together the reductions preserve an optimum.
+\end{proof}
+
+\subsection{Dominance over a complete label}
+
+\begin{proof}[Proof of Proposition~\ref{prop:exact4-dom}]
+Let $v_1,\ldots,v_m$ be the vertices of $\mathcal P_2$, and choose a witness $w_i\in\mathcal P_1$ with $w_i\preceq v_i$ for each $i$. Every $z\in\mathcal P_2$ has the form $z=\sum_i\lambda_i v_i$, where $\lambda_i\ge0$ and $\sum_i\lambda_i=1$. Convexity of $\mathcal P_1$ gives $y=\sum_i\lambda_i w_i\in\mathcal P_1$. The position equality and all resource inequalities in \eqref{eq:exact4-preceq} are linear, hence $y\preceq z$. Each vertex test is a linear feasibility problem in the weights of the vertices of $\mathcal P_1$. A single point in that label must satisfy all the resource comparisons for the vertex under test.
+
+It remains to establish that $y$ can replace $z$. The two states have the same route position, activity node and interruption type. The earlier state with smaller clocks can follow the same physical drives, breaks, rests and services. A clock reset gives equal values for the clocks it resets, and adding the same duration preserves the order of the others. Any zero elapsed-clock condition that enables synchronized charging from $z$ also holds at $y$, since elapsed clocks are nonnegative. The greater energy at $y$ suffices for any leg feasible from $z$. At a station one can match or exceed the original departure energy using no more charging time, as in the previous proof. The reproduced physical continuation therefore finishes no later. Proposition~\ref{prop:exact4-reduce} yields a representative using the retained driving and charging choices from the covering state.
+\end{proof}
+
+\subsection{Search bounds and termination}\label{app:exact4-bound}
+
+\paragraph{A lower bound with interruptions and charging.}
+The bound \eqref{eq:exact4-bound} accounts for every remaining hour of driving and service. The implementation adds a lower bound on the other hours. Let $R$ bound from below the number of future daily rests, and $K$ the total number of future breaks and rests. For a nonnegative clock requirement $x$ and a limit $m$, put $n(x,m)=\max\{0,\lceil x/m\rceil-1\}$. For a label at $\nu$ we may take
+\begin{align*}
+R=\max\bigl\{&
+ n(\min_{z\in\mathcal P}(D_R+d_\nu(z)),\bar D_R),\
+ n(\min_{z\in\mathcal P}(E_R+d_\nu(z)+s_\nu),\bar E_R)\bigr\},\\
+K=\max\bigl\{&
+ n(\min_{z\in\mathcal P}(D_B+d_\nu(z)),\bar D_B),\
+ n(\min_{z\in\mathcal P}(E_B+d_\nu(z)+s_\nu),\bar E_B)\bigr\}.
+\end{align*}
+For example, $k$ future daily rests divide the remaining driving into at most $k+1$ daily periods, the first of which already contains $D_R$ hours. The elapsed-time bounds follow by counting only driving and service in the remaining periods.
+
+Let $e_\nu$ denote remaining energy demand on legs whose energy has yet to be reserved, and set $Q=\max\{0,e_\nu-\max_{z\in\mathcal P}S\}/P^{\rm ch}$. This is a lower bound in hours on future charging. A break covers at most $a_B=\min\{b,B/P^{\rm ch}\}$ charging hours. A rest covers at most $a_R=\min\{r,B/P^{\rm ch}\}$ with overnight charging enabled and zero otherwise. Let $c$ be the corresponding maximum coverage of a still-available interruption already counted in $t$, or zero if none is available. An optimistic allowance remains valid even if only part of the label can realize it. With $N=\max\{0,K-R\}$ the strengthened bound is
+\begin{equation}
+ \beta(L)+rR+bN+\max\{0,Q-c-a_R R-a_B N\}.
+ \label{eq:exact4-strengthened}
+\end{equation}
+To see why these minimum counts suffice, fix actual counts of rests and breaks. An extra break or extra rest costs at least the additional charging time it can cover. Replacing one break by one rest costs $r-b$ and increases covered charging time by at most $r-b$, since $a_R-a_B\le r-b$. Starting from $(R,N)$, any admissible pair with at least $R$ rests and at least $K$ total interruptions can be reached by these operations. Thus the stopped-time expression evaluated at $(R,N)$ is a lower bound even when the optimal schedule uses additional interruptions.
+
+\begin{proof}[Proof of Proposition~\ref{prop:exact4-exact}]
+First allow every feasible drive duration and purchase. Divide a feasible schedule at route nodes and interruptions. At a station an interruption before charging is represented at the end of the incoming leg, followed by a visit with zero service. At a customer, the activities before and after service lie on opposite sides of its visit arc. An interruption at the current position is available through zero driving. These arcs represent every physically relevant activity order. Unused waiting can be removed because travel and service times are fixed and there are no time windows. An interruption lasting longer than its minimum may be shortened to its minimum or to the time needed for the charge it covers, whichever is greater.
+
+Starting from the origin, Proposition~\ref{prop:exact4-closure} now gives two conclusions by induction on the activity path. Every feasible schedule so represented has a state in each successive label, and each state retained by the unrestricted extensions has a feasible prefix. All successor windows apply to that same prefix. The energy reservation is valid between visits because energy consumption is monotone along a leg. The driving and charging reductions preserve an optimal representative by Proposition~\ref{prop:exact4-reduce}. Proposition~\ref{prop:exact4-dom} permits replacing every continuation of a discarded label by one that finishes no later. A label whose lower bound reaches the validated incumbent cannot improve its value.
+
+The route contains finitely many legs. Every directed cycle within a leg contains a break or a daily rest and consumes at least $b>0$ hours, including when the driving duration is zero. Hence the horizon bounds the number of cycles. Each extension has finitely many discrete branches and each branch yields at most one polytope per incoming label. The search therefore terminates. On a nonempty terminal polytope, minimizing the linear time coordinate attains its minimum at a vertex. When the queue is exhausted or its best bound reaches the incumbent, this vertex or the saved incumbent gives a minimum-duration schedule. If no incumbent exists on exhaustion, feasibility would contradict the coverage argument above.
+\end{proof}

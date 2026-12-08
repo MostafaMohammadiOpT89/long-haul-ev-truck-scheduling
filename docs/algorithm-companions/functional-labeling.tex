@@ -1,0 +1,81 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,top=23mm,bottom=24mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,hyperref,fancyhdr}
+\definecolor{ink}{HTML}{153D49}
+\definecolor{muted}{HTML}{415963}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\color{muted}Electric truck scheduling}\fancyhead[R]{\small\color{muted}\runningtitle}
+\fancyfoot[L]{\small Methodology companion \partid\quad|\quad 8 December 2026}\fancyfoot[R]{\thepage}
+\newcommand{\sect}[1]{\section*{\color{ink}#1}}
+\newcommand{\subt}[1]{\par\medskip{\large\bfseries\color{ink}#1}\par}
+\newcommand{\repo}[2]{\href{https://github.com/MostafaMohammadiOpT89/long-haul-ev-truck-scheduling/blob/5389e9d373adaccdc682b329575adb5c5a89e14c/#1}{#2}}
+\newcommand{\opening}[2]{{\small\bfseries\color{muted}METHODOLOGY COMPANION \partid}\par\vspace{3pt}{\LARGE\bfseries\color{ink}#1\par}\vspace{3pt}{\large #2\par}\medskip}
+\newcommand{\runningtitle}{Functional labeling}
+\newcommand{\partid}{I}
+\begin{document}
+\opening{Functional labeling with partial charging}{Resource functions, synchronized stops, and the practical extension}
+The preliminary \emph{Labeling\_charge\_sync.pdf} (7 December 2026, 19:36) describes how one label can represent a range of battery levels along a fixed truck route. This companion follows its activity graph (Fig.~1), resource updates (Tables 3--5), and charging selection rules (Eqs.~36--44 and 49--53). The practical extension concerns one step: what to retain at a station when the charging rule's slope condition fails. Equation references to the draft follow the \repo{docs/functional_labeling.md}{implementation crosswalk}.
+
+\sect{1\quad State carried along the route}
+The objective is minimum elapsed time to the destination. The route, service durations and intermediate station positions are fixed. The battery starts full, has capacity $B$ (kWh), and charges at constant power $P$ (kW). Write $\rho=1/P$ (h/kWh). Let $S$ denote available battery energy. At the start of each leg the algorithm reserves its entire energy requirement $e$ by setting $S'=S-e$ and requiring $S'\ge0$. During the leg, this resource is energy \emph{after reservation}.
+
+At a given route node or intermediate activity state, a label stores the remaining driving on the current leg, an energy interval $[\ell,u]$, a predecessor, an eligible synchronization type, and the following functions of the \emph{same} $S$:
+\[
+ F(S)=(T,D_R,D_B,E_R,E_B)(S),\qquad
+ F_j(S)=\max\{a_j,b_j+\rho S\}.
+\]
+$T$ is route time. $D_R,D_B$ measure driving since the last daily rest and qualifying break respectively. $E_R,E_B$ are the corresponding elapsed clocks. A rest resets both pairs. The upper limits in hours, in this order, are $(168,9,4.5,13,6)$. A further function records the uninterrupted driving suffix available for placing an interruption. Figure~1's \emph{fit} state admits driving and its \emph{dull} state admits a break or rest.
+
+\subt{Driving, service, and physical placement of stops}
+Starting a leg shifts each curve's argument by $e$. A drive adds its duration to time, all driver clocks, and the uninterrupted suffix. The solver chooses the driving increment using the lower-energy end of the label and the remaining leg length. A positive customer service advances $T,E_R,E_B$, ends the driving suffix and clears synchronization eligibility. An original route node can be visited only after finishing the leg.
+
+The functional method permits temporary driver-clock excess at intermediate states. Set $\omega(S)$ to the largest positive excess over the four driver limits, or zero if all are respected. To take an interruption, place it $\omega(S)$ hours earlier in the driving suffix, then drive those hours again in the physical reconstruction. The solver clips the energy interval to choices for which the suffix is long enough and the pre-event clocks and interruption are feasible. This guard prevents moving a break backwards across service or charging.
+\newpage
+\sect{2\quad Charging on a single affine interval}
+Split the incoming energy domain at every resource or suffix breakpoint. Test the breakpoint singletons as well, since synchronization or saturation may be available only there. Within a piece let $s$ and $y$ be incoming and outgoing energy. If the truck has just taken an eligible break or rest at the station, let $h$ be the overlap already paid for: $0.75$ h for a break or $11$ h for a rest when overnight charging is enabled. Otherwise $h=0$. Uncovered charging time is
+\[
+ u_c(s,y)=\max\{0,\rho(y-s)-h\},\qquad s\le y\le B .
+\]
+It advances $T$ and the elapsed clocks that remain active. A synchronized break holds $E_B$ at zero, and a synchronized rest holds $E_R,E_B$ at zero. Excess charging extends the interruption. Charging leaves the accumulated driving clocks unchanged.
+
+\subt{When the draft's selection rule applies}
+On an affine interval $[\ell,u]$, each slope $\beta_j$ is either $0$ or $\rho$. For a nonsingleton the incoming time must have slope $\rho$. Put $d=\max(\beta_{D_R},\beta_{D_B})$. The implementation tests $d\le\beta_j$ for every elapsed clock $j$ that remains active. Under these conditions the following selections implement the draft's nondominated charging choices. All ranges are intersected with feasible battery and clock windows.
+\begin{itemize}
+\item If $d=\rho$, select $s=\ell$ for outgoing energy from $\min(B,\ell+Ph)$ to $B$. A lower incoming energy preserves driving allowance.
+\item If $d=0$, first use $s=y-Ph$ where it lies in $[\ell,u]$ and $y\le B$. Once that would require $s>u$, fix $s=u$ for $y\ge u+Ph$.
+\item Evaluate $y=B$ separately because filling can take less than $h$. Select $s=\ell$ when $d=\rho$, and $s=\max\{\ell,\min(u,B-Ph)\}$ otherwise.
+\end{itemize}
+For partial charging, these selections include nondominated possibilities for passing or using free overlap. Under a full-charging policy, passing is an explicit alternative to filling the battery.
+
+\subt{What changes when the slope condition fails}
+Different incoming energies can favor different driver clocks at the same departure time and outgoing energy. The strict implementation stops and records the interval. The practical implementation instead takes
+\[
+ s\in\{\ell,(\ell+u)/2,u\},
+\]
+fixes all five incoming resources at each selected $s$, and applies the scalar charging update. Each choice still produces a \emph{continuous outgoing} energy domain. Only the unsupported \emph{incoming} interval is sampled. Each outgoing piece records the incoming choice for reconstruction. Any run that uses this fallback is classified as heuristic; an empty retained search cannot establish infeasibility.
+\newpage
+\sect{3\quad Search, example, and evidence}
+Initialize one full-battery label with zero clocks. Pop the label with least lower bound (earliest represented time plus unavoidable driving and service); extend its admissible activities, intersect each successor with the applicable windows, and insert surviving labels. At the same node, activity state, remaining driving and synchronization type, label $A$ may discard $C$ if, for each energy represented by $C$, $A$ offers at least that energy, no larger clocks or time, and no shorter driving suffix. The implementation tests piecewise-affine comparisons at endpoints and knots. The first destination popped minimizes time over the retained search. Predecessor choices give a schedule for independent physical replay.
+
+\subt{Why two departures can tie}
+On the base route \texttt{short\_cl3\_cu5\_Balanced}, customer service and a break precede a drive to station \texttt{CS\_5\_6\_0}. At that station charging has no overlap. Fix $y=300$ kWh. Two ends of the same incoming interval give the following departures.
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Incoming kWh & Departure (h) & Daily driving left (min) & Elapsed to break limit (min)\\\midrule
+244.059 & 24.584809 & 459.422 & 290.410\\
+263.337 & 24.584809 & 456.117 & 293.715\\\bottomrule
+\end{tabular}\end{center}
+Over this interval $D_R$ rises with $s$ and $E_B$ after charging falls with $s$. Either endpoint gives up about $3.305$ minutes on one clock. All intermediate combinations on this segment are physically attainable. A downstream limit can cut through its interior. Keeping the two endpoints as separate schedules discards those choices; storing both as vertices of a feasible segment preserves them. A \repo{tests/test_exact_charging_prototype.py}{local regression test} uses synthetic downstream caps to isolate an interior band on this actual station interval.
+
+\subt{What the 43 base instances establish}
+With 500 kWh capacity, 350 kW power, 60 km station spacing, 1.49 kWh/km consumption, partial charging and overnight synchronization enabled, the standard functional solver matched the independently certified duration on all 43 paper routes. In an additional objective-only check, 11 routes invoked the fallback. Re-solving those 11 with only $\{\ell,u\}$ changed no duration; the other 32 never used the rule. This endpoint variant was tested in memory, without a separate replay of its schedules. The result supports omitting the midpoint on this benchmark. General exactness would require preserving every trade-off that a later constraint could select.
+
+\subt{Implementation and records}
+\repo{policies/labeling/functional/resources.py}{Resource functions and charging selections}
+\quad$\cdot$\quad \repo{policies/labeling/functional/solver.py}{Search and dominance}\\
+\repo{docs/functional_labeling_validation.md}{Station example and slopes}
+\quad$\cdot$\quad \repo{docs/exact_labeling_validation.md}{Certified benchmark results}
+\end{document}

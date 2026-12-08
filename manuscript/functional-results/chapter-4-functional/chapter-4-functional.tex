@@ -1,0 +1,31 @@
+% Standalone reading copy. Compile this file twice, or use Tectonic.
+% In the full manuscript, use method.tex in place of the earlier SPPRC
+% section, and input proofs.tex after \appendix. Its citation key is in references.bib.
+\documentclass[11pt,a4paper]{article}
+\usepackage[left=24mm,right=24mm,top=24mm,bottom=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,tikz}
+\usepackage[authoryear,round]{natbib}
+\usepackage{algorithm,algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta}
+\newtheorem{proposition}{Proposition}[section]
+\numberwithin{equation}{section}
+\setlength{\parindent}{1.2em}
+\setlength{\emergencystretch}{1.3em}
+\raggedbottom
+\begin{document}
+\setcounter{section}{3}
+\input{method}
+\clearpage
+\appendix
+\input{proofs}
+
+\begin{thebibliography}{1}
+\bibitem[Goel and Irnich(2017)]{goel2017exact}
+Goel, A. and Irnich, S. (2017).
+An exact method for vehicle routing and truck driver scheduling problems.
+\emph{Transportation Science}, 51(2), 737--754.
+\href{https://doi.org/10.1287/trsc.2016.0678}{doi:10.1287/trsc.2016.0678}.
+\end{thebibliography}
+\end{document}

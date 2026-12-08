@@ -21,7 +21,8 @@ def as_analysis_record(row, index):
     policy = method.removeprefix("heuristic_") if heuristic else None
     algorithm = "driver_heuristic" if heuristic else ("full_from_partial_labeling" if method == "full" else "partial_labeling")
     if not heuristic and row.get("labeling_algorithm", "legacy") == "functional":
-        algorithm = "functional_labeling_sample" if row.get("charging_fallback", "stop") == "sample" else "functional_labeling"
+        mode = row.get("charging_fallback", "stop")
+        algorithm = "functional_labeling" if mode == "stop" else f"functional_labeling_{mode}"
     elif not heuristic and row.get("labeling_algorithm") == "exact":
         algorithm = "polyhedral_exact_labeling"
     base = all(row[k] == BASE_SCENARIO[k] for k in ("battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km"))

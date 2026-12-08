@@ -1,0 +1,219 @@
+% Include after \appendix in the full paper, after the chapter has been included.
+\section{Proofs for the functional labeling formulation}\label{app:functional-proofs}
+We use the resource windows, functional extensions, and notation of Section~\ref{sec:ev-functional}.
+
+\subsection{Common driving increment and residual driving}\label{proof:virtual_driving}
+\begin{proof}[Proof of Proposition~\ref{prop:virtual_driving}]
+For any $S\in\mathcal{S}_k$ and
+$r\in\mathcal{R}_H$, we have
+\begin{align*}
+    t_r-\min_{S'\in\mathcal{S}_k}T_k^r(S')
+    \geq t_r-T_k^r(S).
+\end{align*}
+Consequently, $\Delta\geq\delta(S)$.
+
+Let
+\begin{align*}
+    g(S)=
+    \min_{r\in\mathcal{R}_H}
+    \{t_r-T_k^r(S)\}.
+\end{align*}
+Evaluating \eqref{eq:omega} after the common
+driving extension yields
+\begin{align*}
+    \omega(S)
+    &=\max\{0,\Delta-g(S)\}\\
+    &=\Delta-\delta(S),
+\end{align*}
+where the last equality follows from
+$\delta(S)\leq\Delta
+\leq T_k^{\mathrm{timeToNext}}$. In particular, if remaining leg time binds at $S$, then $\Delta=\delta(S)$ and the residual vanishes.
+
+By the additivity of the driving REF,
+\begin{align*}
+    f_{-\omega(S)}^{\mathrm{drive}}
+    \circ f_\Delta^{\mathrm{drive}}
+    =
+    f_{\delta(S)}^{\mathrm{drive}}.
+\end{align*}
+Substituting this identity into the definition
+of $\hat{f}^{a}$ proves the result.
+\end{proof}
+
+\subsection{Functional representation}\label{proof:functional_structure}
+\begin{proof}[Proof of Proposition~\ref{prop:functional_structure}]
+The start REF translates the SOC argument by
+a constant, whereas the driving and visit REFs
+add constants to the resource functions.
+Both operations preserve
+\eqref{eq:functional_representation}.
+
+Substituting \eqref{eq:functional_representation}
+into \eqref{eq:omega} yields
+\begin{align*}
+    \omega(S)=\max\{a_\omega,b_\omega+\rho S\},
+\end{align*}
+where
+\begin{align*}
+    a_\omega
+    &=
+    \max\left\{
+        0,\max_{r\in\mathcal{R}_H}\{a_r-t_r\}
+    \right\},\\
+    b_\omega
+    &=
+    \max_{r\in\mathcal{R}_H}\{b_r-t_r\}.
+\end{align*}
+Hence, $\omega(S)$ admits the same functional
+representation.
+
+The modified regulatory REFs either assign
+$\omega(S)$ to a resource, add a constant, or
+leave the resource unchanged. Consequently,
+they preserve \eqref{eq:functional_representation}.
+The result follows by induction.
+\end{proof}
+
+\subsection{Number of regulatory breakpoints}\label{proof:charging_segments}
+\begin{proof}[Proof of Proposition~\ref{prop:charging_segments}]
+Before the first rest following a charging
+extension, the rest-related resources remain
+affine. Whenever a break is performed, the
+two break-related resources are assigned the
+same residual driving function and hence share
+a common breakpoint. Consequently, there is
+at most one distinct interior breakpoint
+before the first rest.
+
+When a rest is performed, all regulatory
+resources are assigned the same residual
+driving function and hence share a common
+breakpoint. Subsequent driving extensions
+preserve the breakpoints, whereas a break may
+change the common breakpoint of the break-related
+resources without changing the breakpoint of
+the rest-related resources. A subsequent rest
+again assigns a common breakpoint to all
+regulatory resources.
+
+Hence, the two resource pairs can exhibit
+at most two distinct interior breakpoints.
+\end{proof}
+
+\subsection{Ordering of regulatory slopes}\label{proof:slope_invariant}
+\begin{proof}[Proof of Proposition~\ref{prop:slope_invariant}]
+The property holds immediately after the
+charging extension by assumption.
+
+The start, driving, and visit REFs preserve
+the slopes of the regulatory resource functions.
+On any affine interval, the slope of the
+residual driving function $\omega(S)$ cannot
+exceed the maximum slope of the regulatory
+resource functions.
+
+A modified break assigns $\omega(S)$ to the
+two break-related resources while preserving
+the slopes of the rest-related resources.
+Hence, \eqref{eq:slope_invariant} is preserved.
+
+A modified rest assigns $\omega(S)$ to all
+regulatory resources, implying that their
+slopes are identical. The result follows by
+induction.
+\end{proof}
+
+\subsection{Preservation of a common breakpoint}\label{proof:breakpoint_preservation}
+\begin{proof}[Proof of Proposition~\ref{prop:breakpoint_preservation}]
+Let
+\begin{align*}
+    g(S)=\rho\max\{0,S-k\}.
+\end{align*}
+Following a driving extension of duration
+$\Delta$, the residual driving function is
+given by
+\begin{align*}
+    \omega(S)
+    &=
+    \max\{0,c+g(S)\},\\
+    c
+    &=
+    \max_{r\in\mathcal{R}_H}
+    \{c_r+\Delta-t_r\}.
+\end{align*}
+
+Since $k$ is an interior breakpoint,
+$g(\underline{S}_i)=0$.
+If the common driving increment is determined
+by a regulatory resource limit, at least one
+regulatory resource reaches or exceeds its
+upper bound at $\underline{S}_i$. Hence,
+$c\geq 0$, implying that
+\begin{align*}
+    \omega(S)=c+g(S).
+\end{align*}
+
+The modified break and rest REFs either
+preserve a resource function, add a constant,
+or assign $\omega(S)$ to the corresponding
+resource. All these operations preserve the
+common breakpoint $k$.
+\end{proof}
+
+\subsection{Selection of the incoming SOC}\label{proof:affine_charging}
+\begin{proof}[Proof of Proposition~\ref{prop:affine_charging}]
+For a fixed outgoing SOC $S_j<B$, the
+additional charging duration is given by
+\begin{align*}
+    \tau(S_i,S_j)=\rho(S_j-S_i)-h_p.
+\end{align*}
+Since the incoming time resource has slope
+$\rho$, the outgoing time resource is
+independent of the incoming SOC.
+
+The slopes of the outgoing driving resources
+with respect to the incoming SOC are
+$\beta_p^d$, whereas those of the non-reset
+elapsed resources are $\beta_p^e-\rho$.
+The reset elapsed resources are constant.
+
+If at least one driving resource has slope
+$\rho$, condition
+\eqref{eq:charging_compatibility} implies that
+all non-reset elapsed resources have slope
+$\rho$. Consequently, the outgoing elapsed
+resources are independent of the incoming
+SOC, whereas the outgoing driving resources
+are non-decreasing in the incoming SOC.
+Selecting the minimum feasible incoming SOC
+therefore simultaneously minimizes all
+outgoing resources.
+
+Otherwise, both driving resources are
+constant, whereas the outgoing non-reset
+elapsed resources are non-increasing in the
+incoming SOC. Selecting the maximum feasible
+incoming SOC therefore simultaneously
+minimizes all outgoing resources.
+
+For the full-battery extension following the proposition, let $s_0=B-h_p/\rho$. Below $s_0$ the same slope argument applies. Above $s_0$ the additional charging duration is zero, so time and every active clock are nondecreasing in the incoming SOC. With constant driving resources, $s_0$ clipped to $[L_p,U_p]$ is therefore a joint minimizer. If some driving resource has slope $\rho$, $L_p$ remains a joint minimizer. This gives \eqref{eq:optimal_incoming_soc_full}.
+\end{proof}
+
+\section{Driver allowances at a charging station}\label{app:charging-tradeoff}
+On route \texttt{short\_cl3\_cu5\_Balanced}, the driver serves a customer, takes a break, and drives an hour to station \texttt{CS\_5\_6\_0}. The break resets the break clocks. The intervening drive rules out synchronizing it with charging at the station. Consider two feasible arrival energies from the same affine interval and fix the departure energy at 300~kWh. Table~\ref{tab:ev-trade} shows that the truck departs at the same time in both schedules. The lower arrival energy leaves about 3.3 more minutes of daily driving. The higher arrival energy leaves about 3.3 more minutes until the next break.
+
+\begin{table}[htbp]\centering\small
+\caption{Driver allowances at a departure energy of 300~kWh. Both allowances are in minutes.}\label{tab:ev-trade}
+\begin{tabular}{@{}rrrr@{}}\toprule
+Arrival (kWh)&Departure (h)&Daily driving allowance&Elapsed allowance to break\\\midrule
+244.059&24.584809&459.422&290.410\\
+263.337&24.584809&456.117&293.715\\\bottomrule
+\end{tabular}\end{table}
+
+Here $\beta^{\ddr}=\rho$ and $\beta^{\eeb}=0$. To describe every attainable departure on this interval, one can retain the joint set
+\begin{equation}
+ \{(y,f^{\rm charge}(\mathbf T_i(s),y)):\ s\in\mathcal S_i^p,\
+                    y\in\Sset_j(s),\ \text{resource windows hold}\}.
+ \label{eq:ev-joint}
+\end{equation}
+At fixed $y$ the resource vectors on an affine branch form a line segment. Its endpoints determine the segment by interpolation. Extending individual incoming SOC values, as in Algorithm~\ref{alg:functional-labeling}, carries forward the resource vectors at the selected values.
