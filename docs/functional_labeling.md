@@ -61,6 +61,12 @@ break/rest duration. Consequently that charging extends the interruption. This
 differs from the legacy implementation's treatment of the uncovered charging
 time. Output conventions are explained in [result_files.md](result_files.md).
 
+There is also a separate legacy restriction: in its unsynchronized charging
+branch, both departing SOC endpoints are set to full capacity even for the
+partial policy. The PDF-based and exact solvers allow partial charging without
+an overlapping break/rest. Consequently improvements over the legacy archive
+cannot be attributed solely to the exact search or to the extended-break clocks.
+
 The PDF does not give an explicit dominance rule. The implementation uses a
 conservative comparison at the same graph state and remaining distance: for
 every represented SOC, a dominating label must offer at least that SOC, no larger

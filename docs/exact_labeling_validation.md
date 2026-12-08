@@ -24,6 +24,33 @@ All 989 paper jobs completed with validated physical schedules. All 602 labeling
 
 The [paper completion report](../output/executions/paper_exact_20261207/README.md) links the merged CSV/JSON, original attempts, archive comparison, regenerated tables and 18 figures. Every figure was rendered and visually inspected; the final renderings match those inspected.
 
+## What explains the improvements?
+
+The 314 shorter results compare different implementations and charging choices;
+they are not a controlled measurement of the benefit of exact search alone.
+Of these 314 winning schedules, 302 were supplied by the updated functional
+warm start and certified by exact search. The other 12 came from exact search;
+the warm start had a time limit, so this is not a comparison with an unrestricted
+functional solve on those cases.
+
+The legacy partial policy forces a full battery when charging without a break
+or rest. The new implementations allow partial charging in that situation.
+Separately, Table 4 treats charging past a minimum break/rest as extending that
+interruption, instead of advancing its reset elapsed clock.
+
+A diagnostic on 8 December held the exact search fixed and varied these two
+choices separately, without a warm start. On `short_cl1_cu4`, allowing partial
+unsynchronized charging saves 2.793744 minutes; on `short_cl3_cu3_Balanced` it
+saves 1.054814 minutes. These savings remain with the old elapsed-clock treatment.
+Forcing unsynchronized charging to full reproduces the archived objective in
+both cases, with either clock treatment. All eight diagnostic searches completed
+and their reconstructed physical schedules passed validation. Thus these two
+improvements do not require the extended-interruption clock change. The diagnostic
+does not reproduce every other detail of the legacy algorithm.
+
+A complete separation of charging-rule effects from search effects across all
+314 improvements has not been performed.
+
 ## Method checks
 
 - Continuous incoming-SOC trade-offs include an interior feasible interval missed by the three-point fallback.
