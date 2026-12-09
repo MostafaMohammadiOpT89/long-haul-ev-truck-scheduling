@@ -5,7 +5,7 @@ and their order; experiments/schema.py checks and serializes individual jobs.
 """
 
 LABELING_ALGORITHM = "legacy"  # Choices: "legacy", "functional" (PDF), "exact" (continuous sets).
-FUNCTIONAL_CHARGING_FALLBACK = "sample"  # Alternatives: "stop", "breakpoints", "multistation".
+FUNCTIONAL_CHARGING_FALLBACK = "sample"  # Also: "stop", "breakpoints", "multistation", "structural" (manuscript).
 
 # Table 6: the base physical scenario, with overnight charging available.
 BASE_SCENARIO = {

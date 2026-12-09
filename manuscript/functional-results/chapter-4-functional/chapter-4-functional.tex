@@ -1,6 +1,5 @@
-% Standalone reading copy. Compile this file twice, or use Tectonic.
-% In the full manuscript, use method.tex in place of the earlier SPPRC
-% section, and input proofs.tex after \appendix. Its citation key is in references.bib.
+% Standalone methodology chapter. Edit the chapter text directly in this file.
+% The proofs are included from proofs.tex after the appendix command.
 \documentclass[11pt,a4paper]{article}
 \usepackage[left=24mm,right=24mm,top=24mm,bottom=25mm]{geometry}
 \usepackage[T1]{fontenc}
@@ -16,7 +15,537 @@
 \raggedbottom
 \begin{document}
 \setcounter{section}{3}
-\input{method}
+\newcommand{\RH}{\mathcal R_H}
+\newcommand{\RD}{\mathcal R_D}
+\newcommand{\RE}{\mathcal R_E}
+\newcommand{\soc}{\mathrm{SOC}}
+\newcommand{\ddr}{\mathrm{drive}|R}
+\newcommand{\ddb}{\mathrm{drive}|B}
+\newcommand{\eer}{\mathrm{elapsed}|R}
+\newcommand{\eeb}{\mathrm{elapsed}|B}
+\newcommand{\tnext}{\mathrm{timeToNext}}
+\newcommand{\tbr}{t_{\rm break}}
+\newcommand{\tre}{t_{\rm rest}}
+\newcommand{\Sset}{\mathcal S}
+\newcommand{\loS}{\underline S}
+\newcommand{\hiS}{\overline S}
+
+\section{SPPRC Framework}\label{sec:spprc}
+We formulate the EVTDSP as a shortest path problem with resource constraints (SPPRC) and use a labeling algorithm to minimize total route time. We focus on partial charging, where the driver chooses how much energy to charge at each station. 
+%Full charging is a special case in which a truck that stops to charge must leave with a full battery. 
+The labeling algorithm determines charging amounts and the timing of breaks and daily rests along the prescribed route, accounting for opportunities to synchronize charging with these breaks or rests.
+%refer to goel20217?
+
+The algorithm tracks \emph{resources}, such as battery energy, total route time, and accumulated driving and elapsed times (since a break or rest). A \emph{label} summarizes the activities chosen so far and the resource values they can produce.
+
+Table~\ref{tab:notation} summarizes the notation. We first introduce the activity network and formulate the resource-constrained shortest path problem on it. We then develop the labeling algorithm for this formulation, starting with the resource extension functions that update its labels. %The proofs are collected in Appendix~\ref{app:functional-proofs}.
+
+\begin{table}[htb]
+\centering
+\caption{Main notation.}
+%\small 
+\footnotesize
+\label{tab:notation}
+\begin{tabular}{@{}ll@{}}
+
+\toprule
+\textbf{Symbol} & \textbf{Description} \\
+\midrule
+
+\multicolumn{2}{@{}l}{\textit{Networks and sets}} \\[2pt]
+$\mathcal{G}=(\mathcal{N},\mathcal{A})$
+    & Prescribed route graph, with node set $\mathcal{N}$ and arc set $\mathcal{A}$. \\
+$\widetilde{\mathcal{G}}=(\widetilde{\mathcal{N}},\widetilde{\mathcal{A}})$
+    & Parameter-free activity network used by the labeling algorithm. \\
+$\mathcal{N}^{C},\,\mathcal{N}^{S} \subseteq \mathcal{N}$
+    & Sets of customer and charging-station nodes, respectively. \\
+$o,d$
+    & Origin and destination nodes. \\
+
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Route and vehicle parameters}} \\[2pt]
+$d_{ij},\,t_{ij},\,e_{ij}$
+    & Distance, driving time, and energy consumption on route arc $(i,j)\in\mathcal{A}$. \\
+$s_i$
+    & Service time at customer node $i$. \\
+$v,\,\alpha$
+    & Constant driving speed and energy-consumption rate per unit of distance. \\
+$B,\,P^{\mathrm{ch}}$
+    & Battery capacity and charging power. \\
+$T^{\mathrm{horizon}}$
+    & Planning horizon. \\
+
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Hours-of-Service parameters}} \\[2pt]
+$t_{\mathrm{break}},\,t_{\mathrm{rest}}$
+    & Minimum break and daily-rest durations. \\
+$t_{\texttt{drive}|B},\,t_{\texttt{elapsed}|B}$
+    & Driving- and elapsed-time limits between consecutive breaks or rests. \\
+$t_{\texttt{drive}|R},\,t_{\texttt{elapsed}|R}$
+    & Driving- and elapsed-time limits between consecutive daily rests. \\
+
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Labeling notation}} \\[2pt]
+$\mathcal{L}=(i,\pi,\mathbf{T})$
+    & Label at node $i$, with history $\pi$ and resource vector $\mathbf{T}$. \\
+$T^r_i,\,T^r_j$
+    & Value of resource $r$ before and after extending a partial path along arc $(i,j)$. \\
+$\mathcal R$ & All seven resources in Table~\ref{tab:resource_windows_partial}.\\
+$\RD=\{\ddr,\ddb\}$ & Driving-time resources.\\
+$\RE=\{\eer,\eeb\}$ & Elapsed-time resources.\\
+$\RH=\RD\cup\RE$ & The four regulatory resources (hours of service).\\
+$q$
+    & Energy added during a charging activity. \\
+$\texttt{SOC}$
+    & Battery state of charge. \\
+\shortstack[l]{
+$f^{\mathrm{start}},f^{\mathrm{drive}},f^{\mathrm{break}},$\\
+$f^{\mathrm{rest}},f^{\mathrm{visit}},f^{\mathrm{charge}}$
+}
+    & \shortstack[l]{Resource extension functions associated with the activity arcs.} \\
+
+$\Sset_k,\loS_k,\hiS_k$ & Energy interval of a label and its lower and upper bounds.\\
+$\rho=1/P^{\rm ch}$ & Charging time (h) per unit of energy (kWh).\\
+$\delta(S),\Delta,\omega(S)$ & Physical maximum drive, common increment, and residual driving time.\\
+$h,\tau$ & Eligible overlap duration and additional elapsed charging time.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Parameter-free activity network}\label{sec:ev-network}
+The route graph $\mathcal G=(\mathcal N,\mathcal A)$ specifies the order of the stops and the travel time and distance between them. Following \citet{goel2017exact}, we expand it into an activity network that represents the possible sequences of driving, charging, customer service, breaks, and daily rests along the prescribed route. This parameter-free network, denoted by $\widetilde{\mathcal G}=(\widetilde{\mathcal N},\widetilde{\mathcal A})$, is the graph on which we run the labeling algorithm.\footnote{\emph{Parameter-free} means that one arc covers all admissible durations of an activity.} Breaks and daily rests, collectively termed \emph{interruptions}, can take place along a leg or at a station, where they may overlap with charging.
+
+We keep all route nodes and replace each route arc $(i,j)\in\mathcal A$ with an activity subnetwork from $i$ to $j$. Each subnetwork has two intermediate nodes specific to that leg, a \emph{fit} state $\tilde n_{ij}^{\rm fit}$ and a \emph{dull} state $\tilde n_{ij}^{\rm dull}$. The node set of the activity network is therefore
+\[
+ \widetilde{\mathcal N}=\mathcal N\ \cup\
+ \{\tilde n_{ij}^{k}:(i,j)\in\mathcal A,\ k\in\{\mathrm{fit},\mathrm{dull}\}\}.
+\]
+From a fit state, the driver can drive until a break or daily rest is required or the next route node $j$ is reached, whichever comes first. The driving extension leads to a dull state. If part of the leg remains, an appropriate break or daily rest is needed to return to fit before driving resumes. Once the truck reaches $j$, either state permits a visit to $j$.
+
+The arc set $\widetilde{\mathcal A}$ connects the route and intermediate nodes. Each arc represents a driver or vehicle activity and has a \emph{resource extension function} (REF) that updates the resources of the label. Figure~\ref{fig:subnetwork_cs_partial} shows how to read these arcs on two consecutive legs, $(n,s)$ and $(s,m)$, with a charging station $s$ between customers $n$ and $m$.
+
+A \emph{start arc} initializes a leg by setting the driving time remaining and reserving the energy needed to reach its endpoint. From a customer it can lead to either intermediate state, allowing a break before departure. A \emph{driving arc} advances the truck along the leg and leads from fit to dull. A \emph{break arc} and a \emph{daily-rest arc} each lead back to fit. They record the duration of the interruption and reset the corresponding accumulated driving and elapsed times. A \emph{visit arc} completes the leg and adds any service required at the node reached.
+
+At $s$, a \emph{charging arc} represents the choice of how much energy to charge before starting the next leg. Charging zero energy represents passing the station. The outgoing arc in Figure~\ref{fig:subnetwork_cs_partial} applies $f^{\rm charge}$ followed by $f^{\rm start}_{sm}$ and leads to the fit state on $(s,m)$. To represent charging during an interruption at $s$, we place the interruption at the end of $(n,s)$, immediately before the visit to $s$. The charging REF then accounts for the overlap.
+
+\begin{figure}[htbp!]
+\centering
+\definecolor{fitfill}{HTML}{B9D7DA}
+\definecolor{dullfill}{HTML}{E6C8AE}
+\definecolor{stationfill}{HTML}{DFE4E7}
+\begin{tikzpicture}[scale=0.65, transform shape, ->, thick, auto]
+% Node styles
+\tikzstyle{main} = [circle, draw=black, minimum size=1.4cm, inner sep=0pt]
+\tikzstyle{fit}  = [circle, draw=black, fill=fitfill, minimum size=1.6cm, inner sep=0pt]
+\tikzstyle{dull} = [circle, draw=black, fill=dullfill, minimum size=1.6cm, inner sep=0pt]
+\tikzstyle{cs}   = [circle, draw=black, fill=stationfill, minimum size=1.4cm, inner sep=0pt]
+
+% Nodes
+\node[main] (n) at (0,0) {$n$};
+\node[fit]  (fitL) at (4, 3) {$\tilde{n}^{\text{fit}}_{ns}$};
+\node[dull] (dullL) at (4, -3) {$\tilde{n}^{\text{dull}}_{ns}$};
+\node[cs]   (cs) at (8, 0) {$s$};
+\node[fit]  (fitR) at (12, 3) {$\tilde{n}^{\text{fit}}_{sm}$};
+\node[dull] (dullR) at (12, -3) {$\tilde{n}^{\text{dull}}_{sm}$};
+\node[main] (m) at (16,0) {$m$};
+
+% From n to left states
+\path (n) edge node[left] {$f^{\text{start}}_{ns}$} (fitL);
+\path (n) edge node[left] {$f^{\text{start}}_{ns}$} (dullL);
+
+% Transitions between fit/dull (left side)
+\path[bend right=28] (fitL) edge node[left] {$f^{\text{drive}}_{\Delta}$} (dullL);
+\path (dullL) edge node[right, yshift=5pt] {\scriptsize $f^{\text{break}}$} (fitL);
+\path[bend right=28] (dullL) edge node[right, yshift=-6pt] {\scriptsize $f^{\text{rest}}$} (fitL);
+
+% To s
+\path (fitL) edge node[above] {$f^{\text{visit}}_{ns}$} (cs);
+\path (dullL) edge node[below] {$f^{\text{visit}}_{ns}$} (cs);
+
+% From s to right states
+\path (cs) edge node[above] {$f^{\text{start}}_{sm}\!\circ f^{\text{charge}}$} (fitR);
+%\path (cs) edge node[below] {$f^{\text{charge}}$} (dullR);
+
+% Transitions between fit/dull (right side)
+\path[bend right=28] (fitR) edge node[left] {$f^{\text{drive}}_{\Delta}$} (dullR);
+\path (dullR) edge node[right, yshift=5pt] {\scriptsize $f^{\text{break}}$} (fitR);
+\path[bend right=28] (dullR) edge node[right, yshift=-6pt] {\scriptsize $f^{\text{rest}}$} (fitR);
+
+% From right states to m
+\path (fitR) edge node[above right] {$f^{\text{visit}}_{sm}$}  (m);
+\path (dullR) edge node[below right] {$f^{\text{visit}}_{sm}$} (m);
+\end{tikzpicture}
+\caption{Parameter-free activity subnetworks for two consecutive customer
+nodes, \(n\) and \(m\), with an intermediate charging-station
+node \(s\). Each activity arc in \(\widetilde{\mathcal A}\) is associated with
+the indicated resource extension function.}
+\label{fig:subnetwork_cs_partial}
+\end{figure}
+
+\subsection{A resource-constrained shortest path formulation}\label{sec:ev-physical}
+We now specify which paths through the activity network represent feasible schedules for the EVTDSP and how to obtain their route durations. Table~\ref{tab:resource_windows_partial} lists the resource set $\mathcal R$ and the range allowed for each resource. The resources track total route time, remaining driving time on the current leg, accumulated driving and elapsed times since breaks or rests, and battery energy.
+
+\begin{table}[!htbp]
+\centering
+\caption{Resources $r\in\mathcal R$ and their feasibility windows.}
+\label{tab:resource_windows_partial}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Resource} & \textbf{Description} & \textbf{Feasibility window} \\
+\midrule
+$\texttt{time}$ & Total time elapsed since departure & $[0,T^{\text{horizon}}]$ \\
+$\texttt{timeToNext}$ & Remaining driving time on current route arc & $[0,t_{ij}]$ \\
+$\texttt{drive|R}$ & Driving time since last daily rest & $[0,t_{\texttt{drive}|R}]$ \\
+$\texttt{drive|B}$ & Driving time since last break or rest & $[0,t_{\texttt{drive}|B}]$ \\
+$\texttt{elapsed|R}$ & Elapsed time since last daily rest & $[0,t_{\texttt{elapsed}|R}]$ \\
+$\texttt{elapsed|B}$ & Elapsed time since last break or rest & $[0,t_{\texttt{elapsed}|B}]$ \\
+$\texttt{SOC}$ & Available battery energy
+  & $[0,\,B]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Let $P$ be an $o$--$d$ path with successive nodes $i_1=o,\ldots,i_n=d$, and let $a_k$ denote the activity arc from $i_k$ to $i_{k+1}$. At the $k$th node, the resource vector $\mathbf T_k=(T_k^r)_{r\in\mathcal R}$ records all resource values for the same schedule. At the origin, route time and the four regulatory resources start at zero, the battery is full, and no leg has been started.
+
+The path fixes the order of activities, but their durations and charging amounts can still vary. For example, two schedules can take the same charging arc and charge different amounts of energy, reaching the destination at different times with different amounts of energy left. Let $u_k$ denote the decision associated with activity $a_k$, such as its driving duration or charging amount. Let $\mathcal T(P)$ denote the set of resource vectors attainable at the destination by feasible schedules which follow $P$. A vector $\mathbf T_n$ belongs to this set if there is a sequence of admissible activity decisions $u_1,\ldots,u_{n-1}$ and resource vectors starting at the origin that satisfies
+\begin{align}
+ a^r_{i_k}\le T^r_k\le b^r_{i_k}
+ &\qquad r\in\mathcal R,\ k=1,\ldots,n,\label{eq:ev-window}\\
+ \mathbf T_{k+1}=f_{a_k}(\mathbf T_k,u_k)
+ &\qquad k=1,\ldots,n-1.\label{eq:ev-extension}
+\end{align}
+The first condition requires each resource to lie in its window $[a_{i_k}^r,b_{i_k}^r]$ at node $i_k$. The second applies the REF of the chosen arc to all resources using the same decision $u_k$. A path is feasible if $\mathcal T(P)$ is nonempty.
+
+Now let $\mathcal P$ denote the set of all origin--destination paths in the activity network. Minimizing arrival time over the feasible paths and the schedules they admit gives the objective
+\[
+  \min_{P\in\mathcal P:\,\mathcal T(P)\ne\varnothing}
+                      \ \min_{\mathbf T_n\in\mathcal T(P)}T_n^{\rm time}.
+\]
+Moreover, let $\RD$ and $\RE$ contain the driving- and elapsed-time resources, respectively, and $\RH=\RD\cup\RE$ collects the four resources governed by hours-of-service limits. The complete resource set is
+\[
+  \mathcal R=\RH\cup\{\mathrm{time},\tnext,\soc\}.
+\]
+
+%In the base setting the driving and elapsed limits are 4.5 and 6 hours between breaks, and 9 and 13 hours between daily rests. A break takes 0.75 hours, a daily rest 11 hours, and the horizon is 168 hours.
+
+
+
+\paragraph{Resource extensions for a single schedule.}
+At the start of leg $(i,j)$, we reserve the energy $e_{ij}=\alpha d_{ij}=\alpha vt_{ij}$ needed to reach $j$. During the leg, $T^{\soc}$ therefore denotes the energy that will remain on arrival. The truck's physical battery level also includes the reserved energy for the unfinished part of the leg.
+
+For a single schedule with current resource vector $\mathbf T$, the longest uninterrupted drive allowed by the remaining leg length and the driver limits is
+\begin{equation}
+ \delta(\mathbf T)=\min\bigl\{T^{\tnext},\ \min_{r\in\RH}(t_r-T^r)\bigr\}. \label{eq:delta1}
+\end{equation}
+Table~\ref{tab:ref_temporal_hos} gives the resource updates for starting a leg, driving, taking a break or daily rest, and visiting a node. A drive of duration $0\le x\le\delta(\mathbf T)$ adds $x$ to route time and all four regulatory resources. 
+%The route horizon applies throughout.
+A visit is possible only when $T^{\tnext}=0$. Customer service counts towards route time and both elapsed-time resources.
+\begin{table}[htbp]\centering\small
+\caption{Resource extension functions on leg $(i,j)$. Each entry gives the outgoing value of resource $r$. A dash retains its incoming value $T^r$.}\label{tab:ref_temporal_hos}
+\begin{tabular}{@{}lccccc@{}}\toprule
+$r$ & $f^{\rm start}_{ij}$ & $f^{\rm drive}_{x}$ & $f^{\rm break}$ & $f^{\rm rest}$ & $f^{\rm visit}_{ij}$\\\midrule
+$\mathrm{time}$ & --- & $T^r+x$ & $T^r+\tbr$ & $T^r+\tre$ & $T^r+s_j$\\
+$\tnext$ & $t_{ij}$ & $T^r-x$ & --- & --- & ---\\
+$\ddr$ & --- & $T^r+x$ & --- & $0$ & ---\\
+$\ddb$ & --- & $T^r+x$ & $0$ & $0$ & ---\\
+$\eer$ & --- & $T^r+x$ & $T^r+\tbr$ & $0$ & $T^r+s_j$\\
+$\eeb$ & --- & $T^r+x$ & $0$ & $0$ & $T^r+s_j$\\
+$\soc$ & $T^r-e_{ij}$ & --- & --- & --- & ---\\\bottomrule
+\end{tabular}\end{table}
+
+\paragraph{Charging extension.}
+The charging extension updates battery energy and route time, accounting for charging during a break or daily rest.
+Let $S_i$ denote the energy in the battery when the truck arrives at a charging station. Let $S_j$ denote the energy at departure from the same station, before we reserve energy for the next leg. The driver chooses the amount of energy $q=S_j-S_i$ to charge, with $0\le q\le B-S_i$. At charging power $P^{\rm ch}$, charging this amount takes $\rho q$ hours, where $\rho=1/P^{\rm ch}$.
+
+The truck can charge while the driver takes an interruption at the station. The activity network records the interruption first, so its duration is already included in route time. Let $h$ denote the time available for charging during that interruption. We set $h=\tbr$ for a break and $h=\tre$ for a daily rest. If there is no preceding interruption at the station, or if the driver has driven or performed service since it ended, we set $h=0$. The additional route time due to charging is therefore
+\begin{equation}
+ \tau(S_i,S_j)=\max\{0,\rho(S_j-S_i)-h\}. \label{eq:ev-tau}
+\end{equation}
+For example, if a one-hour charge overlaps a break with a minimum duration of 45 minutes, charging adds 15 minutes to route time. %The driver stays on break for the full hour, so the elapsed time since the last break is zero at departure. 
+%If charging overlaps a daily rest, both elapsed-time resources are zero at departure. 
+Table~\ref{tab:ref_charging} gives the corresponding updates for $f^{\rm charge}$. The outgoing arc then applies $f^{\rm start}_{ij}$ to reserve energy for the next leg.
+\begin{table}[htbp]\centering\small
+\caption{Charging resource extension function ($f^{\rm charge}$). Driving resources and remaining driving are unchanged.}\label{tab:ref_charging}
+\begin{tabular}{@{}lccc@{}}\toprule
+Resource & Without overlap & With break & With daily rest\\\midrule
+$\mathrm{time}$ & $T^{\rm time}+\tau$ & $T^{\rm time}+\tau$ & $T^{\rm time}+\tau$\\
+$\eer$ & $T^{\eer}+\tau$ & $T^{\eer}+\tau$ & $0$\\
+$\eeb$ & $T^{\eeb}+\tau$ & $0$ & $0$\\
+$\soc$ & $S_j$ & $S_j$ & $S_j$\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Functional resource extension functions}\label{sec:ev-functional}
+
+The REFs in Section~\ref{sec:ev-physical} update a single resource vector for a given activity decision. Continuous charging decisions, however, give rise to intervals of possible battery levels and corresponding resource values, which cannot be enumerated individually. To handle these choices in the labeling algorithm, we develop \emph{functional REFs} that update resource functions over energy intervals.
+
+Each label represents one energy interval and describes route time and the four regulatory resources as functions of battery energy. With constant charging power, these functions are piecewise linear, with breakpoints arising from synchronization and resource resets. When an extension splits an energy interval, each surviving part is represented by a separate label.
+
+Consider a label at activity node $i_k$, with energy interval $\Sset_k=[\loS_k,\hiS_k]$. For each $S\in\Sset_k$, the resource functions give the corresponding route time and regulatory resource values, written $\mathbf T_k(S)=(T_k^r(S))_{r\in\RH\cup\{\mathrm{time}\}}$. The SOC resource is $S$ itself, and the remaining driving time $T_k^{\tnext}$ is common to the interval. 
+%We first show how to keep the represented schedules at a common road position when their required break or rest locations differ.
+
+\subsubsection{A common driving increment}
+
+A label at activity node $i_k$ represents schedules for battery levels throughout $\Sset_k=[\loS_k,\hiS_k]$. These schedules follow the same sequence of activities, but their charging amounts and the locations of earlier breaks or daily rests can differ. They may therefore allow different driving distances before the next required break or rest. To update these schedules together, we advance them to a common road position while allowing the location of the interruption to depend on battery energy.
+
+In \eqref{eq:delta1}, $\delta(\mathbf T)$ was defined as the maximum uninterrupted driving time from a physically feasible resource vector $\mathbf T$. We write $\delta(S)=\delta(\mathbf T_k(S))$ for the schedule associated with battery level $S$. We now define the common increment $\Delta$ as the longest uninterrupted driving time available among the schedules represented by the label. It sets the common road position to which we advance them, even if some schedules require an interruption before reaching it. The regulatory resource functions are nondecreasing in battery energy, so $\delta(S)$ is nonincreasing and attains its maximum at $\loS_k$. Thus
+\begin{equation}
+ \begin{aligned}
+ \Delta&=\max\left\{0,\max_{S\in\Sset_k}\delta(S)\right\}
+         =\max\{0,\delta(\loS_k)\}\\
+       &=\max\left\{0,\min\left\{T_k^{\tnext},
+              \min_{r\in\RH}\left(t_r-T_k^r(\loS_k)\right)
+              \right\}\right\}.
+ \end{aligned}
+ \label{eq:delta_functional}
+\end{equation}
+$\Delta$ is set anew for each label and is fixed across its battery interval. Every schedule is advanced by $\Delta$ driving hours. If a driver could drive only $\delta(S)$ uninterrupted, the remaining $\Delta-\delta(S)$ hours must come after an interruption. We call this amount the \emph{residual driving}, denoted by $\omega(S)$. At the common position, let $\widetilde T^r(S)=T_k^r(S)+\Delta$ for $r\in\RH\cup\{\mathrm{time}\}$. The residual driving equals the largest excess over the regulatory limits:
+\begin{equation}
+ \omega(S)=\max\{0,\max_{r\in\RH}(\widetilde T^r(S)-t_r)\}.
+ \label{eq:omega}
+\end{equation}
+For example, suppose the common increment is 40 minutes, while one driver can drive only 35. A break for this driver is taken after 35 minutes, followed by five minutes of driving. Both schedules reach the same road position. The latter driver has accumulated five minutes of both driving and elapsed time since the break.
+
+A \emph{modified interruption extension} places the break or daily rest before the residual driving. Starting from the resource values at the common position, it removes the residual driving, applies the interruption, and adds the residual driving again. For $a\in\{\mathrm{break},\mathrm{rest}\}$, this gives
+\[
+ \hat f^a=f^{\rm drive}_{\omega(S)}\circ f^a\circ f^{\rm drive}_{-\omega(S)}.
+\]
+The negative driving increment reverses the resource update for $\omega(S)$ hours of driving. %; it does not represent backwards travel.
+
+The interruption must be placed within the consecutive driving immediately before the common position. Let $\sigma(S)$ denote the duration of this driving, with no intervening service, charging, break, or daily rest. Unlike $\Delta$, which is only the latest driving increment, $\sigma(S)$ can include driving from earlier extensions. For example, if a modified break leaves 5 minutes of residual driving and the next driving extension adds $\Delta=40$ minutes, then $\sigma(S)=45$ minutes. We require $\omega(S)\le\sigma(S)$ so that moving the interruption back does not cross an earlier non-driving activity. Immediately after a drive from a feasible label, this condition holds automatically because $\omega(S)\le\Delta\le\sigma(S)$. 
+%The check also applies when extending provisional states whose regulatory resource values may still exceed their limits.
+
+At the position where the interruption is placed, the regulatory resources must be within their limits and the interruption must be legal. For a break, this includes the daily elapsed limit at the end of the break. 
+%After the modified extension, $\sigma(S)=\omega(S)$, since the residual driving is now the driving immediately after the interruption. 
+The resulting schedule is retained only if the interruption and the residual driving satisfy all feasibility conditions.
+
+Table~\ref{tab:mf-modified} gives the resource values at the common position.
+Moreover, the following proposition shows that the common-position update gives the same resource values as placing the interruption at its actual location.
+\begin{proposition}[Common driving increment and residual driving]\label{prop:virtual_driving}
+For a label whose represented schedules are feasible, $\Delta\ge\delta(S)$ and $\omega(S)=\Delta-\delta(S)$ for every $S\in\Sset_k$. For either interruption $a\in\{\mathrm{break},\mathrm{rest}\}$, the modified interruption extension at the common position gives the same resource values as driving $\delta(S)$, taking $a$, and driving $\omega(S)$.
+\end{proposition}
+
+
+\begin{table}[H]\centering\small
+\caption{Modified interruption at a common road position. The incoming resource values $\widetilde T$ already include the common drive. Battery energy and remaining driving time stay fixed.}\label{tab:mf-modified}
+\begin{tabular}{@{}lcc@{}}\toprule
+Resource & Modified break & Modified daily rest\\\midrule
+$\mathrm{time}$ & $\widetilde T^{\rm time}+\tbr$ & $\widetilde T^{\rm time}+\tre$\\
+$\ddr$ & $\widetilde T^{\ddr}$ & $\omega(S)$\\
+$\ddb$ & $\omega(S)$ & $\omega(S)$\\
+$\eer$ & $\widetilde T^{\eer}+\tbr$ & $\omega(S)$\\
+$\eeb$ & $\omega(S)$ & $\omega(S)$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Representation of the resource functions}
+
+For a fixed arrival state at a station, charging adds no route time while it fits within an overlapping break or daily rest. Beyond that overlap, each additional unit of energy requires $\rho$ hours. Thus, we represent route time and the four regulatory resources by functions that are constant, increase at slope $\rho$, or remain constant up to a breakpoint and then increase:
+\begin{equation}
+ T_k^r(S)=\max\{a_r,b_r+\rho S\},\qquad r\in\RH\cup\{\mathrm{time}\},
+ \label{eq:functional_representation}
+\end{equation}
+where $a_r$ is a constant value and $b_r$ is the intercept of the increasing line. 
+%The maximum selects the higher of the two expressions. Below their intersection, the constant is higher; above it, the increasing line is higher. 
+The intersection of the two expressions is the breakpoint of the piecewise linear function. If one expression is higher throughout the energy interval, the function is constant or linear throughout.
+
+The charging extensions in Sections~\ref{sec:charging-selection} and~\ref{sec:charging-conflicts} produce functions of this form. The following proposition shows that non-charging extensions---starting a leg, driving, route-node visits (including customer service), and modified interruptions---preserve it as well. They can change the coefficients and move the breakpoint, but each resource function still has at most one breakpoint on each surviving interval.
+\begin{proposition}[Representation of the resource functions]\label{prop:functional_structure}
+If the resource functions of an incoming label have the form in \eqref{eq:functional_representation}, every sequence of non-charging extensions preserves this form on each surviving energy interval.
+\end{proposition}
+
+Given the energy interval and charging slope $\rho$, each resource function is fully determined by its value $v_k^r$ at the lower energy bound $\loS_k$ and the breakpoint energy $S_k^{r,\mathrm{bp}}$ at which it starts to rise. This gives
+\begin{equation}
+ T_k^r(S)=v_k^r+\rho\max\{0,S-S_k^{r,\mathrm{bp}}\},\qquad
+ \loS_k\le S_k^{r,\mathrm{bp}}\le\hiS_k.
+ \label{eq:mf-knot}
+\end{equation}
+Setting $S_k^{r,\mathrm{bp}}=\hiS_k$ represents a constant function over the interval; setting $S_k^{r,\mathrm{bp}}=\loS_k$ represents a function that rises throughout. 
+Figure~\ref{fig:resource-function} illustrates a function with a breakpoint inside the energy interval.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.85cm,>=Stealth,font=\small]
+% Axes and energy-domain guides.
+\draw[->] (0,0) -- (8.6,0);
+\draw[->] (0,0) -- (0,4.5);
+\node[anchor=north] at (4.3,-0.9) {Battery energy $S$};
+\node[rotate=90] at (-1.0,2.25) {Resource value $T_k^r(S)$};
+\draw[gray!65,densely dotted] (1,0) -- (1,2);
+\draw[gray!65,densely dotted] (3.7,0) -- (3.7,2);
+\draw[gray!65,densely dotted] (7.7,0) -- (7.7,3.8);
+\draw[gray!65,densely dotted] (0,2) -- (1,2);
+\foreach \x/\lab in {1/\loS_k,3.7/S_k^{r,\mathrm{bp}},7.7/\hiS_k}{
+  \draw (\x,0.07) -- (\x,-0.07);
+  \node[below=4pt] at (\x,0) {$\lab$};
+}
+\draw (-0.07,2) -- (0.07,2);
+\node[left=4pt] at (0,2) {$v_k^r$};
+% The two expressions; their maximum is the bold resource function.
+\draw[gray!75,dashed] (1,0.785) -- (7.7,3.8);
+\draw[gray!75,dashed] (1,2) -- (7.7,2);
+\node[right] at (7.7,2) {$a_r$};
+\node[right] at (7.7,3.8) {$b_r+\rho S$};
+\draw[very thick] (1,2) -- (3.7,2) -- (7.7,3.8);
+\fill (1,2) circle (1.5pt);
+\fill (3.7,2) circle (2pt);
+\fill (7.7,3.8) circle (1.5pt);
+\node[above] at (5.8,3.18) {slope $\rho$};
+\end{tikzpicture}
+\caption{Resource function over a label's energy interval. 
+%The bold line is the maximum of $a_r$ and $b_r+\rho S$: it is constant up to $S_k^{r,\mathrm{bp}}$, then increases at slope $\rho$. Dashed lines show the portions of the two expressions below the maximum.
+}
+\label{fig:resource-function}
+\end{figure}
+
+The minimum of each regulatory resource is its lower-end value $v_k^r$, so computing $\Delta$ requires only the resource vector at $\loS_k$.
+
+\subsubsection{Resource functions on arrival at a charging station}
+
+To develop the charging extension, we first establish properties of the slopes and breakpoints of the incoming resource functions. Let $x$ denote arrival battery energy.
+
+On an energy subinterval containing no resource breakpoint, each function in \eqref{eq:functional_representation} reduces to a single linear expression,
+\[
+ T_k^r(x)=c_r+\beta^r x,\qquad r\in\RH\cup\{\mathrm{time}\}.
+\]
+For its constant segment, $c_r=a_r$ and $\beta^r=0$; for its increasing segment, $c_r=b_r$ and $\beta^r=\rho$. Thus, $\beta^r$ can only be zero or $\rho$: the resource value either stays constant or increases by $\rho$ hours per additional unit of arrival energy. The following properties describe these breakpoints and slopes.
+
+\begin{proposition}[Bound on number of regulatory breakpoints]\label{prop:charging_segments}
+Suppose the regulatory resource functions are affine over a label's energy interval immediately after charging at the previous station. On arrival at the next charging station, the four regulatory resource functions have at most two distinct interior breakpoints on each surviving energy interval.
+\end{proposition}
+
+The reason for this bound is that the four regulatory resources form two pairs: driving and elapsed time since the last daily rest, and driving and elapsed time since the last break or rest. As Table~\ref{tab:mf-modified} shows, a modified daily rest assigns the same residual driving function to all four resources, giving them a common breakpoint. A modified break assigns that function only to the second pair, which can therefore acquire a different breakpoint. Starting a leg shifts the energy argument equally for all resources, while driving and customer service only add constants; these operations do not create additional breakpoints. Each pair therefore has at most one shared breakpoint, giving at most two in total. %The proof is given in Appendix~\ref{proof:charging_segments}.
+
+For charging at the station now reached, these two breakpoints divide the arrival energy interval into at most three subintervals on which all four regulatory resource functions have constant slopes. This limits the number of slope combinations to examine when comparing arrival energies. Route time, the preceding driving duration $\sigma(S)$, and changes in charging overlap may require additional splits.
+
+\begin{proposition}[Ordering of regulatory slopes]\label{prop:slope_invariant}
+Suppose that immediately after charging at the previous station the regulatory resources are affine, the driving resources are constant, and $\beta^{\eeb}\le\beta^{\eer}$. On every affine interval of the non-charging extensions up to arrival at the next charging station,
+$\beta^{\eer}\ge\beta^r$ for each $r\in\RH$.
+\end{proposition}
+
+The proposition restricts which combinations of the two slopes can occur: elapsed time since the last daily rest cannot stay constant while another regulatory resource increases. It does not require all slopes to be equal. Starting a leg, driving, and customer service preserve slopes. A modified break assigns the residual driving function to the two break-related resources; its slope cannot exceed the largest incoming regulatory slope. A modified daily rest assigns the same residual function to all four resources. These updates therefore preserve the ordering. %The proof is given in Appendix~\ref{proof:slope_invariant}.
+
+\begin{proposition}[Preservation of a common breakpoint]\label{prop:breakpoint_preservation}
+Suppose that all four regulatory resources have the form $c_r+\rho\max\{0,S-S^{\mathrm{bp}}\}$ with the same interior breakpoint $S^{\mathrm{bp}}$. If a driver limit determines the common increment, an immediately following modified break or rest leaves this common breakpoint unchanged, provided the surviving energy interval contains energy levels on both sides of it.
+\end{proposition}
+
+All four resource functions therefore start rising at the same battery level after the interruption. When a driver limit determines $\Delta$, a resource reaches its limit already at the lower energy bound, so the residual driving starts rising at the original breakpoint. Assigning this residual to the reset resources preserves that breakpoint. This identifies when one shared split point suffices for the regulatory functions. If the leg ends before a driver limit binds, a modified break can instead shift the breakpoint of the break-related pair and create a second split point. %The proof is given in Appendix~\ref{proof:breakpoint_preservation}.
+
+\subsubsection{Selecting arrival energy for a given departure energy}\label{sec:charging-selection}
+
+At a charging station, different arrival energies can lead to the same departure energy by charging different amounts. For each departure energy, we determine when a single arrival choice gives the smallest route time and regulatory resource values after charging. Let $y$ denote departure battery energy, before reserving energy for the next leg.
+
+The arrival-energy intervals used for charging must have constant slopes for route time, the regulatory resources, and $\sigma(S)$, and a fixed charging overlap. We split the label's arrival-energy interval at these breakpoints and wherever the available charging overlap changes. A boundary energy is treated separately if it permits a different overlap. A break or daily rest can overlap charging only if it occurs at the station, with no intervening driving or service.
+
+Consider one resulting arrival-energy interval $I=[L,U]$, with fixed overlap duration $h$. For each $x\in I$, the greatest departure energy available without extra time is $\min\{B,x+h/\rho\}$. Charging to this level within the overlap leaves route time and all regulatory resources unchanged, so lower departure energy levels offer no advantage. Thus, for arrival energy $x$, we need only consider departure energy levels satisfying
+\begin{equation}
+             \min\{B,x+h/\rho\}\le y\le B .
+ \label{eq:mf-out}
+\end{equation}
+For fixed $y<B$, feasible arrival energy levels before applying the resource windows lie in $[L,\min\{U,y-h/\rho\}]$, if nonempty. Along that interval the additional charge time is $\rho(y-x)-h$. Arriving with one extra kWh saves $\rho$ hours of charging at this station. Consequently, the outgoing driving resources have slopes $\beta^d$ in $x$, while each elapsed-time resource not reset by the interruption has slope $\beta^e-\rho$. If the incoming route time has slope $\rho$, the saving exactly offsets the extra incoming time, and departure time is the same for all such $x$.
+
+Let $\mathcal R_{E}^{\rm nr}$ contain the elapsed-time resources not reset by the break or daily rest associated with charging. If charging overlaps neither, both elapsed-time resources belong to this set. With incoming route-time slope $\rho$, a sufficient condition for selecting one arrival energy that minimizes route time and all regulatory resource values after charging to a given departure energy is
+\begin{equation}
+                  \beta^d\le\beta^e
+       \qquad d\in\RD,\ e\in\mathcal R_{E}^{\rm nr}.
+ \label{eq:mf-compat}
+\end{equation}
+This condition compares driving-resource slopes with those of elapsed-time resources not reset by the interruption. Proposition~\ref{prop:slope_invariant} guarantees it for elapsed time since the last daily rest. Only elapsed time since the last break or rest can violate the condition, when it is not reset by the charging interruption.
+
+\begin{proposition}[Selection of the incoming SOC]\label{prop:affine_charging}
+Consider an arrival-energy interval $I=[L,U]$ on which all incoming resource functions are affine and the same charging overlap option applies, with duration $h$. Both $L$ and $U$ must correspond to arrival schedules with this overlap option. Suppose that route time has slope $\rho$ and the regulatory slopes belong to $\{0,\rho\}$ and satisfy \eqref{eq:mf-compat}. For each attainable departure energy $y<B$, an arrival energy that simultaneously minimizes route time and all regulatory resource values after charging is
+\begin{equation}
+ x^*(y)=
+ \begin{cases}
+     L, & \text{if a driving resource increases with arrival energy},\\
+     \min\{U,y-h/\rho\}, & \text{if both driving resources are constant}.
+ \end{cases}
+ \label{eq:mf-choice}
+\end{equation}
+For a full-battery departure, $y=B$, use $L$ in the first case. In the second case, use
+$x^*(B)=\max\{L,\min\{U,B-h/\rho\}\}$.
+\end{proposition}
+
+For $y<B$, the two cases have a simple interpretation. If a driving resource increases with arrival energy, choosing the lowest arrival energy $L$ leaves the most driving time available. Condition~\eqref{eq:mf-compat} ensures that the extra charging exactly offsets the lower incoming elapsed-time values for resources not reset by the interruption. Route time is also unchanged, so the lower arrival energy is no worse for any resource.
+
+If both driving resources are constant, a higher arrival energy requires less charging without increasing accumulated driving. The outgoing elapsed-time values can only decrease or stay constant, and route time stays the same. We therefore choose the highest arrival energy allowed by $I$ and \eqref{eq:mf-out}, namely $\min\{U,y-h/\rho\}$.
+
+For a full battery in the second case, arrival energy $B-h/\rho$ is enough to complete charging within the overlap. A higher arrival energy means arriving later without reducing the time added by charging, which is already zero. We therefore choose this threshold, or the nearest endpoint of $[L,U]$ if it lies outside the interval.
+
+Substituting $x^*(y)$ into the charging REF gives each outgoing resource as a function of departure energy $y$. On each resulting energy interval of positive length, the driving resources are constant, route time has slope $\rho$, and the elapsed-time resources are affine with slopes zero or $\rho$. These choices are compared with candidates from the other incoming intervals and labels at the same station.
+
+\subsubsection{Charging choices with conflicting regulatory requirements}\label{sec:charging-conflicts}
+
+Proposition~\ref{prop:affine_charging} requires the slope condition in \eqref{eq:mf-compat}. When this condition fails, its arrival-energy selection is no longer guaranteed to minimize all regulatory resources simultaneously. In this case, a driving resource increases with $x$ while an elapsed-time resource not reset by the interruption is constant before charging. For a fixed departure energy, a lower arrival energy leaves more driving time available, whereas a higher arrival energy reduces charging time and leaves more elapsed time available. Departure time is the same wherever charging adds time beyond the overlap. Thus, changing the arrival energy improves one resource and worsens another, and an interior energy level may be needed for the best continuation.
+% Appendix~\ref{app:charging-tradeoff} gives an example from a benchmark route.
+
+On such an interval, we retain the endpoints and arrival energy levels at which a downstream driver constraint becomes binding. Each retained arrival energy generates its entire feasible interval of departure energy levels by \eqref{eq:mf-out}. To identify these energy levels, consider a downstream route node reached before the next break or daily rest. The truck may charge at intervening stations. Let $Q$ be the energy needed to reach the target. With constant power and a battery-feasible gap between consecutive charging opportunities, the least extra charging time for this stretch under partial charging is
+% Implementation note: the current multistation fallback also retains the midpoint.
+% A version using only endpoints and the constraint-based candidates described here
+% must be implemented and validated before existing results are attributed to it.
+\begin{equation}
+ w_0(x)+w_1,\qquad
+ w_0(x)=\max\{0,\rho(\min\{B,Q\}-x)-h\},\qquad
+ w_1=\rho\max\{0,Q-B\} .
+ \label{eq:mf-multi}
+\end{equation}
+Here $w_0$ is the extra time at the current station and $w_1$ is charging time at later stations on the stretch. Driving resources gain only the driving time. Elapsed-time resources also count service and $w_1$, and an elapsed-time resource not reset by the current interruption also counts $w_0$. Intersect these requirements with the driver windows. Keep the ends of the resulting interval and the point where $w_0$ changes slope if it lies inside. Repeat for each reachable target. Appendix~\ref{app:mf-stretch} derives the rule.
+
+% For example, two successive stations can supply at most 0.43 hours of charging between them before a break. At 1,000 kW this is 430 kWh. If reaching the break requires 433 kWh, the truck must reach the first station with at least 3 kWh. This gives an interior arrival choice on $[0,5]$ even though the individual battery is limited to 420 kWh. The calculation uses the shared elapsed-time allowance at both stations.
+
+This rule accounts for requirements up to the chosen target, but energy carried through a later daily rest can also affect the best arrival choice. The finite selection therefore does not guarantee an optimal continuation in every case. Proposition~\ref{prop:affine_charging} gives an exact charging reduction when its conditions hold; the selection used when they fail makes the overall search a heuristic.
+% In the constructed route in Appendix~\ref{app:mf-limit}, every optimal arrival energy lies between 920 and 930 kWh. The rule with additional constraint-based candidates misses that interval and finishes nine minutes later.
+
+\subsection{Labeling algorithm}\label{sec:mf-alg}
+
+The labeling algorithm seeks a minimum-duration schedule by extending labels along the arcs of the activity network, using the functional REFs defined above. We now describe the feasibility and dominance checks applied after each extension and the rule for choosing the next label to extend. Algorithm~\ref{alg:functional-labeling} gives the full pseudocode.
+
+\paragraph{Feasibility.}
+For each successor label, we retain only the energy levels that satisfy the battery bounds, route horizon, and applicable regulatory limits. Since each resource function is nondecreasing, its smallest value is $v_k^r$. If $v_k^r>t_r$, no energy level satisfies the resource limit $T_k^r(S)\le t_r$, so the label is discarded. Otherwise, \eqref{eq:mf-knot} gives the bound $S\le S_k^{r,\mathrm{bp}}+(t_r-v_k^r)/\rho$. We shorten the energy interval accordingly and discard it if no energy levels remain. The checks at route nodes and modified interruptions follow the extensions defined above; completed schedules are reconstructed and checked before acceptance.
+
+% A route-node visit requires zero remaining driving and regulatory resource values within their limits after any service. An intermediate state may temporarily exceed a driver limit during a common drive. Its modified interruption must satisfy the placement tests above, and a schedule is accepted only after reconstructing its physical activities.
+
+\paragraph{Dominance.}
+A label dominates another if it can match every feasible continuation of the other label without increasing route time. The dominated label can then be discarded.
+We use the following sufficient test to determine whether label $A$ dominates label $C$. The labels must be at the same activity node and remaining distance, with matching charging overlap options. We require $\hiS_A\ge\hiS_C$. For each energy $s\in\Sset_C$, we compare its schedule with the schedule in $A$ at energy $\hat s=\max\{s,\loS_A\}$. This uses the same energy if available in $A$, or its lower energy bound otherwise. We require
+\begin{equation}
+       T_A^r(\hat s)\le T_C^r(s)\quad r\in\RH\cup\{\mathrm{time}\},\qquad
+       \sigma_A(\hat s)\ge\sigma_C(s).
+ \label{eq:ev-dom}
+\end{equation}
+For every schedule in $C$, the selected schedule in $A$ therefore offers at least as much energy, no greater route time or regulatory resource values, and at least as much consecutive driving in which to place an interruption. Any charging overlap available to the schedule in $C$ must also be available to the selected schedule in $A$.
+
+To check the inequalities over the whole energy interval, we split it at the breakpoints of the compared resource functions and of $\sigma_A$ and $\sigma_C$, and at $s=\loS_A$, where the expression for $\hat s$ changes. On each resulting subinterval, the differences in \eqref{eq:ev-dom} are affine, so checking its two endpoints is sufficient. Checking only the endpoints of the original interval could miss a violation inside it.
+
+\paragraph{Search procedure.}
+The search maintains a set of labels awaiting extension and selects the one with the smallest lower bound on route duration: its earliest represented time plus the remaining driving and service time. This is a lower bound because those remaining activities are unavoidable.
+
+\begin{algorithm}[H]
+\caption{Labeling with continuous departure energy}\label{alg:functional-labeling}
+\small
+\begin{algorithmic}[1]
+\State Initialize the set of labels awaiting extension with the origin label: energy $B$, route time and all four regulatory resources zero, and no available overlap.
+\While{a label awaits extension}
+  \State Select and remove the label with the smallest lower bound on route duration.
+  \If{the destination is reached}
+    \State Reconstruct the earliest represented schedule, replay the activities and return it.
+  \ElsIf{the current node is a station}
+    \State Partition the arrival energy interval into subintervals with affine resource functions and the same charging overlap option (break, daily rest, or none).
+    \State On each subinterval use Proposition~\ref{prop:affine_charging} when applicable. Otherwise extend the interval endpoints and the arrival energy levels identified in Section~\ref{sec:charging-conflicts}.
+    \State Apply the next leg's start REF to each feasible departure label.
+  \ElsIf{the current node is the origin or a customer}
+    \State Generate the admissible start extensions.
+  \Else
+    \State Generate a visit if the leg is complete. Also generate a common drive from a fit node or the modified break and rest extensions from a dull node.
+  \EndIf
+  \State Restrict successor energy intervals by feasibility and interruption placement. Apply the dominance test and retain surviving labels for extension.
+\EndWhile
+\State Report that the search found no feasible schedule among the retained alternatives.
+\end{algorithmic}
+\end{algorithm}
+
+Each successor label stores a link to the label from which it was generated. Following these links recovers the charging decisions and the positions of breaks and daily rests in the completed schedule.
+% Validation history, pending validation of the midpoint-free rule described above:
+% In the reported batch, intervals with conflicting regulatory requirements used the two endpoints and midpoint. On all 43 base instances with partial charging and overnight rest charging enabled, the resulting durations agreed with an independent exact search to its $10^{-6}$~h tolerance. The extended breakpoint version also reproduced these 43 durations. The independent bound certifies the objective for these instances.
 \clearpage
 \appendix
 \input{proofs}

@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from common.instance_io import load_city_arcs
-from .resources import SPEED
+from .resources import SPEED, LIMITS, DRIVE_B, ELAPSED_B
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +31,34 @@ class Route:
             arcs.extend(((fit, dull, "drive"), (dull, fit, "break"),
                          (dull, fit, "rest"), (fit, end.name, "visit"), (dull, end.name, "visit")))
         return tuple(arcs)
+
+
+def station_section_conditions(route):
+    """Check driving and service bounds between consecutive charging stations.
+
+    The first arrival has fixed energy; the theorem needs no bound before the
+    first station or after the last. Stations count even when no energy is charged.
+    """
+    if any(not math.isfinite(t) or t < 0 for t in (*route.driving, *(n.service for n in route.nodes))):
+        raise ValueError("The manuscript method requires finite, nonnegative driving and service times")
+    if any(n.service != 0 for n in route.nodes if n.station):
+        raise ValueError("The manuscript method requires zero charging-station service time")
+    previous, driving, service, sections = None, [], [], []
+    for i, node in enumerate(route.nodes):
+        if i:
+            driving.append(route.driving[i - 1])
+            service.append(node.service)
+        if node.station:
+            if previous is not None:
+                d, work = math.fsum(driving), math.fsum((*driving, *service))
+                sections.append(dict(start=previous, end=node.name, driving_hours=d,
+                                     driving_and_service_hours=work,
+                                     satisfied=d <= LIMITS[DRIVE_B] and work <= LIMITS[ELAPSED_B]))
+            previous, driving, service = node.name, [], []
+    return dict(satisfied=all(s["satisfied"] for s in sections), sections_checked=len(sections),
+                max_driving_hours=max((s["driving_hours"] for s in sections), default=0.0),
+                max_driving_and_service_hours=max((s["driving_and_service_hours"] for s in sections), default=0.0),
+                violations=[s for s in sections if not s["satisfied"]])
 
 
 def load_route(instance_path, spacing):

@@ -8,6 +8,24 @@ default. Full charging is a policy within either labeling implementation.
 
 ## Select the algorithm
 
+For the current manuscript's conditional exactness method, run:
+
+```powershell
+.\.venv\Scripts\python.exe main.py --instance short_cl1_cu2 --method partial --labeling-algorithm functional --charging-fallback structural
+```
+
+`structural` requires partial charging, daily-rest charging enabled, and the
+manuscript's driving/service bounds between every consecutive pair of stations.
+It checks those conditions before solving, discards incompatible charging
+intervals using the proved coverage by ordinary extensions, and applies the
+charging REF even at stations passed without charging. It does not sample arrival
+energies. Results record `solution_class="conditional_exact"`, completion status,
+the checked conditions, and the number of discarded intervals. The implementation
+uses floating-point arithmetic and independently replays each returned schedule.
+The existing default settings and saved plans retain their previous solver choice.
+
+The earlier functional modes remain selectable:
+
 ```powershell
 .\.venv\Scripts\python.exe main.py --instance short_cl1_cu2 --method partial --labeling-algorithm functional
 .\.venv\Scripts\python.exe define_experiments.py --labeling-algorithm functional --output experiments/plans/paper_functional.json

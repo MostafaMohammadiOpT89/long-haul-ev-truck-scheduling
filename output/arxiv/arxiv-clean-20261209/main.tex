@@ -1,0 +1,713 @@
+\documentclass[3p,11pt,authoryear]{elsarticle}  %
+\usepackage{setspace}
+\onehalfspacing
+
+\input{setup.tex}
+\usepackage{hypbmsec}
+
+
+
+%%%%%%%%%%%%%%%%
+\begin{document}
+%%%%%%%%%%%%%%%%
+
+\begin{frontmatter}
+
+
+\title{Scheduling long-haul battery-electric trucks: conditions for efficient operation}
+%
+
+
+
+\author[indokaddress]{Steffen J.S. Bakker\corref{cor}} 
+            \ead{steffen.bakker@ntnu.no}
+            \author[indokaddress]{Mostafa Mohammadi}
+            \author[indokaddress]{Magnus Stålhane}
+            \author[indokaddress]{Johan Stafseng}
+            \author[sintefaddress]{Odd André Hjelkrem}
+
+		\cortext[cor]{Corresponding author}
+		\address[indokaddress]{Department of Industrial Economics and Technology Management, Norwegian University of Science and Technology, Alfred Getz veg 3, NO-7491 Trondheim, Norway}
+        \address[sintefaddress]{Department of Mobility, SINTEF Community - Trondheim, Norway}
+
+
+
+
+\begin{abstract}
+Charging requirements can extend route durations and affect the operational viability of battery-electric trucks in long-haul freight transport. This paper investigates the conditions under which battery-electric trucks can complete multi-day long-distance routes with durations close to those of diesel trucks. We jointly optimize charging, mandatory breaks, and daily rests along prescribed routes. The problem is formulated as a resource-constrained shortest path problem and solved using an exact labeling algorithm that jointly models battery dynamics and driver regulations. We develop a set of benchmark instances representing different route structures, informed by interviews with freight operators. We evaluate our approach on these instances under scenarios with different vehicle characteristics and charging conditions.
+At the base settings, representing current vehicle technology and planned charging infrastructure, the mean increase in route duration relative to diesel is 1.46\%. When charging during daily rests is not possible, this penalty increases to 5.56\%. Partial charging provides modest but consistent time savings over full charging. A driver-inspired heuristic produces feasible schedules for all instances, but route durations are on average 4.66\% longer than those computed by the labeling algorithm. Sensitivity analyses show that higher energy consumption, lower charging power, and wider station spacing can substantially increase time penalties. The results demonstrate that long-distance electric trucking can approach diesel route durations, but maintaining this performance requires careful planning and alignment between vehicle capabilities, charging opportunities, and driver schedules.
+\end{abstract}
+
+
+\begin{keyword}
+Battery-electric trucks; Long-haul freight; Driver scheduling; Charging synchronization; Resource-constrained shortest path; Labeling algorithm.
+\end{keyword}
+
+\end{frontmatter}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+\section{Introduction}
+\label{sec:Intro}
+
+% Motivation: electrification of long-haul freight and the importance of route duration
+Battery-electric trucks (BETs) are increasingly being adopted in urban and regional distribution, while developments in battery and charging technology are also making long-haul operations more viable \citep{shoman2023battery}. %
+For trucking companies, an important consideration is how charging affects the time required to complete a route. Additional time can delay deliveries and reduce vehicle availability for subsequent assignments. Understanding the conditions under which electric trucks can maintain route durations close to those of diesel trucks is therefore relevant to planning long-haul operations and charging infrastructure.
+
+% Regulatory context: HoS constraints and their interaction with charging requirements
+A defining feature of long-haul trucking is that operations are constrained by Hours-of-Service (HoS) regulations. These regulations limit driving and working time and require drivers to take breaks and daily rests \citep{goel2017exact}. For BETs, schedules must also account for the energy needed to complete each leg and the time needed to recharge.  Synchronizing charging with mandatory breaks and daily rests can reduce the time that charging adds to the route.
+
+% Multi-day setting: recurring daily rests create charging opportunities and scheduling dependencies
+On multi-day routes, daily rests offer longer charging opportunities than breaks, provided the truck can reach a suitable charging station before the driver must rest. Between daily rests, the truck must have sufficient energy to continue driving, potentially requiring additional charging coordinated with shorter breaks. Decisions about when and where to charge consequently affect the timing of subsequent driving periods, breaks, and rests. The extent to which charging can be accommodated without extending route duration depends on both the available infrastructure and how these activities are scheduled.
+
+% Problem and objective: joint scheduling of charging, breaks, and daily rests on prescribed routes
+We study a multi-day electric truck driver scheduling problem with a fixed sequence of customer visits and known charging opportunities. The problem determines when and where to charge, how much energy to replenish, and when to take breaks and daily rests to minimize total route duration subject to HoS and battery constraints.
+
+
+\subsection{Related literature}
+
+Early studies of the Truck Driver Scheduling Problem (TDSP) examined how to minimize route duration for conventional trucks under HoS regulations \citep{archetti2009trip, goel2010truck}. %
+Researchers often formulate the TDSP as a shortest path problem with resource constraints (SPPRC) and solve it using labeling algorithms. These algorithms build feasible schedules by tracking the driving and working time accumulated since the last break or daily rest \citep{drexl2010labelling}. \citet{goel2017exact} develop an exact labeling framework that represents these scheduling decisions without discretizing time, while \citet{tilk2020bidirectional} combine forward and backward labeling to solve the problem more quickly. For BETs, the schedule must also account for the energy needed to reach the next charging opportunity and the time needed to recharge.
+
+These energy considerations have been studied more extensively in the Electric Vehicle Routing Problem (EVRP), where the choice of route depends on where and how much the vehicle can recharge \citep{schneider2014electric, han2025uncertainty, nafstad2025branch}. %
+In long-haul freight operations, \citet{zheng2026joint} examine how differences in charging power and electricity prices across stations affect routing and charging decisions. Several routing studies also incorporate driver regulations. In regional distribution, \citet{schiffer2017impact} find that synchronizing charging with mandatory breaks can improve the competitiveness of electric vehicles. \citet{cheng_is_2024} formulate an electric truck routing problem in which charging is coordinated with mandatory breaks and daily rests. Across four US freight corridors, assuming a full recharge at each charging stop, they report journey times 16–32\% longer than for diesel trucks.
+
+
+Recent studies extend the TDSP to include charging decisions along prescribed single-day routes. \citet{bai2023rollout} use a rollout algorithm to determine where to stop, how long to charge, and when to take breaks, while respecting the daily driving limit and a delivery deadline. \citet{brockmann2025breakandcharge} apply a mixed-integer linear model to data from northwest Germany and find that charging during mandatory breaks can bring electric route durations close to diesel durations under average conditions. \citet{zahringer2024optimizing} use dynamic programming to examine what charging infrastructure is needed to keep the additional time relative to diesel below 30 minutes per day. 
+
+
+
+
+
+
+\subsection{Research gap and contributions}
+
+% Research gap
+Studies of charging and driver scheduling on prescribed routes have focused on single-day operations, where charging can be synchronized with mandatory breaks. On multi-day routes, trucks can also charge during daily rests if charging is available where the driver stops. Charging decisions made on one day therefore affect when the truck needs to stop for charging the next day. It remains unclear under which vehicle and infrastructure conditions electric trucks can complete multi-day routes in times close to those of diesel trucks. 
+
+
+We make three contributions:
+(i) we identify conditions that enable efficient multi-day long-haul electric trucking;
+(ii) we develop an exact labeling framework to jointly schedule charging, breaks, and daily rests over multiple days; and
+(iii) we develop benchmark instances informed by interviews with freight operators, representing different route lengths and customer distributions in long-haul transport.
+
+
+
+% Paper structure
+The remainder of the paper is organized as follows. Section~\ref{sec:problem_definition} defines the scheduling problem, and Section~\ref{sec:spprc} presents the solution framework. Section~\ref{sec:experimental_design} describes the benchmark instances and experimental design. Section~\ref{sec:Computational Results} presents the computational results, and Section~\ref{sec:concluding_remarks} discusses their implications and concludes the paper.
+
+
+
+
+
+
+
+
+
+
+
+
+
+    %------------------------------------------------%
+
+ \section{Problem definition}
+    \label{sec:problem_definition}
+    %------------------------------------------------%
+
+
+This paper studies the Electric Vehicle Truck Driver Scheduling Problem (EVTDSP), which concerns the construction of HoS-compliant and energy-feasible schedules for a BET operating on a long-haul route. Given a predefined sequence of customer visits, the objective is to minimize the total route duration by determining the timing of mandatory breaks and daily rests, as well as when, where and how much to  charge the battery. We consider a one-week planning horizon, \(T^{\text{horizon}}=168\) hours, reflecting the regulatory limit on the duration of a weekly work cycle.
+
+The problem is defined on a directed graph \(\mathcal{G}=(\mathcal{N},\mathcal{A})\), where \(\mathcal{N}\) and \(\mathcal{A}\) denote the sets of nodes and arcs, respectively. The node set comprises the customer nodes \(\mathcal{N}^C\), the charging-station nodes \(\mathcal{N}^S\), the origin \(o\), and the destination \(d\), i.e., $\mathcal{N}=\mathcal{N}^C\cup\mathcal{N}^S\cup\{o,d\}$.
+Because the sequence of customer visits is predetermined and only charging stations located along this route are considered, all nodes have a unique order. Let \((i_1,\ldots,i_{|\mathcal{N}|})\) denote this order, with \(i_1=o\) and \(i_{|\mathcal{N}|}=d\). The arc set connects consecutive nodes:
+$\mathcal{A}=\{(i_k,i_{k+1})\mid k=1,\ldots,|\mathcal{N}|-1\}$.
+
+
+
+Each customer node $i\in\mathcal{N}^C$ requires a fixed, non-interruptible service time $s_i$. For each arc $(i,j)\in\mathcal{A}$, the distance $d_{ij}$ and driving time $t_{ij}$ are known. We assume a constant driving speed $v$ and a constant energy-consumption rate $\alpha$ per unit of distance. 
+The vehicle has battery capacity $B$, departs from the origin fully charged, and must maintain a nonnegative state of charge throughout the route.
+
+All charging stations are assumed to provide a constant charging power $P^{\mathrm{ch}}$. Charging is therefore linear: adding $q$ units of energy requires $q/P^{\mathrm{ch}}$ units of time. At each station, the truck may continue without charging. If it stops to charge, a partial-charging policy allows charging any amount up to the battery’s remaining capacity, while a full-charging policy requires the truck to leave with a full battery. Multiple charging stops are allowed, but charging cannot be performed during customer service.
+
+The driver’s schedule must satisfy a set of constraints based on the EU HoS rules for driving time, working time, breaks, and daily rests. Two limits apply between consecutive breaks or daily rests: $t_{\texttt{drive}|B}$ bounds driving time, and $t_{\texttt{elapsed}|B}$ bounds elapsed working time. Two additional limits, $t_{\texttt{drive}|R}$ and $t_{\texttt{elapsed}|R}$, bound the corresponding times between consecutive daily rests. We consider standard breaks of at least $t_{\texttt{break}}=45$ minutes and daily rest of at least $t_{\texttt{rest}}=11$ hours. The driver is fully rested at the origin, and split breaks and reduced daily rests are outside the scope of this problem. 
+
+
+
+
+Breaks and daily rests may be taken at customer nodes, charging-station nodes, or intermediate points along an arc, but they cannot overlap with customer service. At charging stations, charging may be performed simultaneously with a break or daily rest. Only charging time that extends beyond the break or daily rest adds time to the schedule.
+
+The EVTDSP therefore determines a sequence of driving, service, charging, break, and rest activities that satisfies all HoS and battery constraints, and minimizes the elapsed time from departure at \(o\) to arrival at \(d\). Figure~\ref{fig:route_schedule} illustrates a prescribed route and a feasible schedule in which charging at \(s_1\) coincides with a mandatory break.
+
+\begin{figure}[htbp!]
+\centering
+\begin{tikzpicture}[x=.53cm,y=1cm,font=\small,
+  stop/.style={draw,fill=white,inner sep=2pt,minimum size=5mm},
+  endpoint/.style={stop,fill=orange!15},
+  customer/.style={stop,circle,fill=blue!12},
+  annotation/.style={font=\footnotesize,inner sep=1pt}]
+
+  % Route: node spacing is proportional to driving time.
+  \pgfmathsetmacro{\routeScale}{25.75/13}
+  \node[endpoint]            (o)  at (0,0)                    {$o$};
+  \node[stop,fill=green!15]  (s1) at ({4.5*\routeScale},0)    {$s_1$};
+  \node[customer]            (c1) at ({8.5*\routeScale},0)    {$c_1$};
+  \node[customer]            (c2) at ({11.5*\routeScale},0)   {$c_2$};
+  \node[endpoint]            (d)  at ({13*\routeScale},0)     {$d$};
+
+  \foreach \a/\b/\duration in {o/s1/4.5,s1/c1/4,c1/c2/3,c2/d/1.5}{
+    \draw[->] (\a) -- node[above,font=\footnotesize] {\duration\,h} (\b);
+  }
+
+  % Schedule: block widths are proportional to activity duration.
+  \foreach \start/\finish/\shade in {
+      0/4.5/black!8,          % Drive to s_1
+      4.5/5.25/green!22,      % Break and charge
+      5.25/9.25/black!8,      % Drive to c_1
+      9.25/9.75/blue!20,      % Serve c_1
+      9.75/10.25/black!8,     % Drive 30 min towards c_2
+      10.25/21.25/orange!16,  % Overnight rest
+      21.25/23.75/black!8,    % Drive remaining 2.5 h to c_2
+      23.75/24.25/blue!20,    % Serve c_2
+      24.25/25.75/black!8}{   % Drive to destination
+    \filldraw[fill=\shade,draw=black!70,line width=.4pt]
+      (\start,-1.48) rectangle (\finish,-1.06);
+  }
+
+  \foreach \pos/\symbol in {4.875/s_1,9.5/c_1,24/c_2}{
+    \node[font=\tiny,inner sep=0pt] at (\pos,-1.27) {$\symbol$};
+  }
+  \foreach \pos in {2.25,7.25,22.5,25}{
+    \node[font=\footnotesize] at (\pos,-1.27) {Drive};
+  }
+
+  \draw (10,-1.48) -- (10,-1.63);
+  \node[annotation,below] at (10,-1.63) {Drive (30 min)};
+  \node[font=\footnotesize] at (15.75,-1.27) {Overnight rest (11 h)};
+
+  \foreach \pos/\label/\anchor in {
+      4.875/{Break + charge at $s_1$ (45 min)}/south east,
+      9.5/{Service at $c_1$ (30 min)}/south west,
+      24/{Service at $c_2$ (30 min)}/south east}{
+    \draw (\pos,-1.06) -- (\pos,-.88);
+    \node[annotation,anchor=\anchor] at (\pos,-.88) {\label};
+  }
+\end{tikzpicture}
+\caption{
+An illustrative route for the EVTDSP (top) and the corresponding feasible driver and charging schedule (bottom).  }
+\label{fig:route_schedule}
+\end{figure}
+
+
+    %------------------------------------------------%
+    \section{An exact labeling algorithm}   
+    \label{sec:spprc}
+    %------------------------------------------------%
+
+\input{SPPRC_steffen}
+
+
+
+    %------------------------------------------------%
+    
+    \section{Experimental design} %
+    \label{sec:experimental_design}
+    %------------------------------------------------%
+
+
+This section first describes the benchmark instances developed for this study. Each instance specifies a route, its customer locations, and the service time at each stop. We then describe the vehicle and charging infrastructure scenarios used to evaluate these same routes under current and potential future operating conditions. Finally, we introduce the driver-inspired heuristic used for comparison.
+
+
+% Fixed HoS parameters used throughout the experiments
+The HoS parameters are fixed across all experiments. Based on Regulation (EC) No 561/2006, we limit continuous and daily driving to 4.5 and 9~h, respectively, and require breaks of at least 45~min and daily rests of at least 11~h. We set the elapsed-time limits before a break and a daily rest to 6 and 13~h, respectively.
+
+%------------------------------------------------%
+\subsection{Benchmark instances}
+%------------------------------------------------%
+
+Long-haul freight operations vary substantially in route length, customer distribution, and operating conditions. These characteristics influence how closely BETs can match diesel trucks in total route duration. We therefore construct benchmark routes by varying route length, customer distribution, and
+the number of customer stops. Rather than reproducing individual observed routes, the instances represent a broad range of realistic long-haul freight operations and constitute, to the best of our knowledge, the first benchmark set for the long-haul EVTDSP.
+
+The design of the benchmark instances was informed by interviews with freight operators in Scandinavia and Northern Europe. With assistance from the Norwegian Trucking Association (NLF), 28 companies from different regions and transport segments were contacted, of which eight participated. They represented general freight, container, seafood, temperature-controlled, waste, and bulk transport. The interviews highlighted considerable variation in route length, route duration, number of stops, and customer distribution. Customers were often geographically clustered, resulting in routes that combine long intercity movements with shorter local collection and distribution activities. The interviews also emphasized the importance of charging-station availability and the potential gains from coordinating charging with mandatory driver breaks and daily rests.
+
+
+Routes are classified as {short}, {medium}, or {long}, corresponding to increasing route distances. Short routes span 800--1200~km, medium routes 1500--2500~km, and long routes 3000--4000~km. The base-case electric schedules include 1--2 daily rests on short routes, 2--4 on medium routes, and 5--7 on long routes. For each instance, the total route distance is sampled uniformly from the interval associated with its route class.
+
+Each route contains between one and three industrial clusters, interpreted as groups of geographically proximate customers. Customer visits are clustered around their respective centers, and the first and last long-haul legs are typically the longest. %
+
+
+Customer stops are generated in two steps. First, one of three customer-count categories is selected: \textit{few} (1--3 customers), \textit{medium} (4--5 customers), or \textit{many} (6--15 customers), and the total number of customers \(N\) is sampled from the corresponding range. Second, customers are allocated among the route clusters, with at least one customer assigned to each cluster. In balanced instances, customers are distributed approximately evenly among clusters. In unbalanced instances, which have at least two clusters, most customers are assigned to one randomly selected cluster and the remainder are distributed among the other clusters. For example, 12 customers across three clusters may be allocated as \([4,4,4]\) in a balanced instance and \([9,2,1]\) in an unbalanced instance. %
+
+Customer locations are then placed within 75~km of their cluster center in either direction along the route, while maintaining local customer-to-customer distances of 30--150~km. This produces long intercity movements between clusters and shorter local movements within them. Service times are linked to the customer-count category: 20--30 minutes per stop for few-customer instances, 10--20 minutes for medium instances, and 5--10 minutes for many-customer instances. Instance names indicate the route class, number of clusters, number of customers, and, where applicable, the allocation variant; for example, \texttt{long\_cl2\_cu5\_Balanced}.
+
+
+The 43 benchmark instances cover the route, cluster, and customer classes summarized in Table~\ref{tab:benchmark_structure}. Figure  \ref{fig:benchmark_routes} shows all benchmark routes with at most 60 km between consecutive charging stations. 
+\begin{table}[htb]
+\caption{Structural design of the benchmark instances.}
+\label{tab:benchmark_structure}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}llll@{}}
+\toprule
+
+Route characteristics & Short & Medium & Long \\
+\midrule
+Route length
+& 800--1200 km
+& 1500--2500 km
+& 3000--4000 km \\
+
+Daily rests (base-case electric schedules)
+& 1--2
+& 2--4
+& 5--7 \\
+
+Sampled customers
+& 2--12
+& 2--13
+& 2--14 \\
+
+\addlinespace[5pt]
+Customer characteristics & Few & Medium & Many \\
+\midrule
+Number of customers
+& 1--3
+& 4--5
+& 6--15 \\
+
+Service time per stop
+& 20--30 min
+& 10--20 min
+& 5--10 min \\
+
+\addlinespace[5pt]
+\multicolumn{4}{@{}l}{Cluster characteristics} \\
+\midrule
+Clusters per route
+& \multicolumn{3}{l}{1--3 clusters} \\
+
+Customer distribution across clusters
+& \multicolumn{3}{l}{Balanced; unbalanced} \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp!]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/benchmark_instances/benchmark_routes.pdf}
+    \caption{The 43 benchmark routes, grouped by class and by distance within each class, with charging station spacing at 60km.}
+    \label{fig:benchmark_routes}
+\end{figure}
+
+
+\subsection{Vehicle and charging infrastructure scenarios}
+
+% Scenario design: tested values and base settings
+A scenario specifies the truck’s battery capacity and energy consumption rate, the charging power available at stations, and the maximum spacing between stations along the route. Table~\ref{tab:scen_par} lists the base setting and the sensitivity values tested for each parameter.
+\begin{table}[htbp]
+\centering
+\caption{Scenario parameter values. The base setting is listed separately for each parameter.}
+\label{tab:scen_par}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+Parameter & Symbol & {Base setting} & Values tested \\
+\midrule
+Battery capacity (kWh)           & \(B\)              & 500  & 300, 500, 750, 1000 \\
+Energy consumption rate (kWh/km) & \(\alpha\)         & 1.49 & 1.12, 1.49, 2.08 \\
+Charging power (kW)              & \(P_{\mathrm{ch}}\) & 350  & 350, 500, 1000 \\
+Maximum station spacing (km)     & \(d_{\mathrm{CS}}\) & 60   & 40, 60, 80, 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The investigated battery capacities span current and announced heavy-duty electric-truck configurations, which range from approximately 360 to 780~kWh \citep{volvofhElectric,mercedesEactros600,volvo2025fhaero}.  %
+Charging powers of 350 and 1000~kW represent high-power CCS charging and prospective Megawatt Charging System capabilities, respectively. For example, the Mercedes-Benz eActros~600 supports up to 400~kW with CCS and 1000~kW with MCS \citep{mercedesEactros600}. In our model, these values are treated as constant charging rates; the 1000~kW case should therefore be interpreted as a future scenario. Energy-consumption rates of 1.12, 1.49, and 2.08~kWh/km represent operating conditions ranging from favorable to demanding, around values reported in empirical studies and real-world trials \citep{volvofhElectric,le2025real}. Travel times are calculated using a fixed average speed of {60~km/h}, based on historical data provided by one of the interviewed industry partners.
+
+The maximum charging-station spacing ranges from 40 to 100~km. This range reflects the 2030 targets in EU Regulation 2023/1804 (AFIR): publicly accessible charging sites for heavy-duty vehicles must be available in each direction of travel at intervals of at most 60~km along the TEN-T core network and 100~km along the comprehensive network; including at least two 350~kW charging points on the core network and one on the comprehensive network \citep{eu2023afir}.
+
+Charging stations are inserted separately along each route leg. If a leg is shorter than the selected maximum spacing, one station is placed at its midpoint. Otherwise, stations are distributed such that the distance between consecutive charging opportunities does not exceed the selected spacing. The spacing parameter thus represents an upper bound rather than the exact distance between neighboring stations.
+
+
+
+%------------------------------------------------%
+\subsection{Driver-inspired heuristic}
+\label{sec:driver_heuristic}
+%------------------------------------------------%
+
+To assess how closely simple operational rules can match the route durations obtained by the functional labeling algorithm, we develop a driver-inspired scheduling heuristic. It constructs a feasible schedule along the prescribed route using the current vehicle and hours-of-service (HoS) state and information about the next charging opportunity. 
+
+The synchronization horizon \(t^{\mathrm{sync}}\) specifies how far in advance the driver may take a mandatory break or daily rest at a charging station. The heuristic
+follows four rules:
+
+\begin{enumerate}
+    \item \textit{Drive as far as reasonably possible.}
+    At a charging station, check whether the battery holds enough energy to reach the next station. If it does, continue unless a break or daily rest is due within \(t^{\mathrm{sync}}\) (Rule 3). Otherwise, stop to charge (Rule 2).
+    
+    \item \textit{Use a necessary charging stop for a break or rest.}
+    When the truck stops to recharge, take a daily rest if one is due within \(t^{\mathrm{sync}}\). Otherwise, take a break.
+    
+    \item \textit{Take an upcoming break or rest at a charging station.}
+    Even if the truck has enough energy to continue, stop and charge if a break or daily rest is due within \(t^{\mathrm{sync}}\). If both are due within this horizon, take the daily rest.
+
+    \item \textit{If needed, take a required break or rest between charging stations.}
+    If the driver reaches an HoS limit before reaching the next charging station, take the required break or daily rest before continuing.
+\end{enumerate}
+
+At each stop, the truck charges until the break or daily rest ends or the battery is full, whichever comes first. To avoid unnecessary time at the station, charging continues beyond the break or rest only if needed, and only long enough to reach the next charging opportunity. The complete pseudocode is provided in \ref{app:driver_heuristic}.
+
+
+
+
+    %------------------------------------------------%
+    \section{Computational results}
+\label{sec:Computational Results}
+
+The experiments ran in Python~3.12.16 on a Windows~11 machine with an Intel Core Ultra 7 365 processor and 32~GiB of RAM. For the 43 base-case instances with partial charging, solution times for the exact labeling algorithm ranged from 0.04 to 5.98~s.
+
+
+
+
+
+\subsection{Conditions for effective electric operation}
+\label{sec:results_conditions}
+
+\paragraph{Base-case performance}
+We compare electric and diesel schedules to quantify the additional route time required for electric operation. The diesel reference is computed using the same labeling algorithm, but with a sufficiently large battery capacity to make the energy constraints nonbinding. Figure~\ref{fig:conditions_base} presents the distribution of relative time penalties and absolute additional route times for each route class.
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/conditions/time_penalty.pdf}
+        \caption{Relative time penalty}
+        \label{fig:conditions_base_relative}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/conditions/extra_time.pdf}
+        \caption{Additional route time}
+        \label{fig:conditions_base_additional}
+    \end{subfigure}
+    \caption{Base-case route-time penalties relative to diesel, by route class. 
+    Dots represent instances, diamonds mark the mean.}
+    \label{fig:conditions_base}
+\end{figure}
+
+The mean time penalty is low at 1.46\% across all instances, and eleven instances match the diesel route duration. Several instances nevertheless incur substantially larger delays. On long routes, percentage penalties remain relatively small, but can correspond to several additional hours of route time. These results suggest that electric operation can work well on many routes, but suitability must be assessed individually.
+
+
+\paragraph{The role of charging synchronization}
+
+To better understand how charging affects route duration, we examine when charging takes place. Figure~\ref{fig:charge_split_energy} shows the share of energy delivered during breaks, during daily rests, and outside both. Figure~\ref{fig:charge_split_stops} shows the share of charging stops in each of these categories.
+\begin{figure}[htbp]
+  \centering
+  {\footnotesize
+    \textcolor[HTML]{E5A34C}{\rule{1em}{.8em}}\, During breaks\quad
+\textcolor[HTML]{A195B8}{\rule{1em}{.8em}}\, During daily rests\quad
+\textcolor[HTML]{007A78}{\rule{1em}{.8em}}\, Outside breaks and daily rests\par} 
+    \smallskip
+  \begin{subfigure}[t]{.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/conditions/charging-energy.pdf}
+    \caption{Share of charged energy.}
+    \label{fig:charge_split_energy}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/conditions/charging-stops.pdf}
+    \caption{Share of charging stops.}
+    \label{fig:charge_split_stops}
+  \end{subfigure}
+  \caption{Charging by route class and synchronization context.
+    }
+  \label{fig:charge_split}
+\end{figure}
+
+We observe that almost all charging is synchronized with a break or daily rest. Breaks account for 48.7\% of charged energy, daily rests for 49.3\%, and charging outside both for just 2.0\%. Daily rests account for 37.1\% of charging stops but almost half of the charged energy. Because daily rests last longer than breaks, trucks can take on more energy per stop.
+
+While very little charging takes place outside breaks and daily rests, electric routes can still take longer because charging may require additional breaks compared with the diesel schedule. Table~\ref{tab:penalty_summary} shows how much of the additional route time comes from these breaks and how much from charging outside breaks and daily rests.
+\begin{table}[htbp]
+    \centering
+    \caption{Sources of additional route time relative to diesel.
+    Percentages in parentheses give each source's share of the row total.}
+    \label{tab:penalty_summary}
+    \small
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lcrrr@{}}
+        \toprule
+        \multirow{2}{*}{Route class}
+        & \multirow{2}{*}{\shortstack{Instances with\\extra breaks}}
+        & \multicolumn{3}{c}{Mean additional time (min)} \\
+        \cmidrule(l){3-5}
+        & & Uncovered charging & Extra breaks & Total \\
+        \midrule
+        Short & 4/13 & 6.6 (28\%) & 17.3 (72\%) & 23.9 \\
+        Medium & 11/15 & 10.0 (20\%) & 39.0 (80\%) & 49.0 \\
+        Long & 15/15 & 12.5 (9\%) & 132.0 (91\%) & 144.5 \\
+        \midrule
+        All instances & 30/43 & 9.9 (13\%) & 64.9 (87\%) & 74.7 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+Even when charging fits entirely within a break, it can extend route duration if the driver would otherwise have continued driving. This effect was most pronounced on long routes, where every electric schedule included additional breaks.
+
+Figure~\ref{fig:operations} shows how the timing of charging affects route duration in three base-case instances.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/conditions/operations-track.pdf}
+    \caption{Diesel and electric schedules for three illustrative routes. }
+    \label{fig:operations}
+\end{figure}
+In (i) and (ii), all charging takes place during breaks or daily rests. Route duration is unchanged in (i), but the electric truck takes one additional 45-minute break in (ii). In (iii), an additional break and a separate 3.1-minute charging stop together extend the route by 48.1 minutes.
+
+
+
+
+\paragraph{Availability of overnight charging}
+
+Nearly half of the energy charged in the base case is delivered during daily rests. To assess how much route duration depends on overnight charging, Figure~\ref{fig:overnight_charging} compares the average time penalty relative to diesel with and without overnight charging for each route class.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/conditions/overnight_charging.pdf}
+    \caption{Effect of overnight charging on route duration. Values are averages within each route class, with absolute additional time usage in parentheses. }
+    \label{fig:overnight_charging}
+\end{figure}
+Removing overnight charging lengthens 42 of the 43 routes and raises the average penalty across all routes from 1.46\% to 5.56\%. The near-diesel performance of the base case therefore depends heavily on charging access at daily-rest locations.
+
+\paragraph{Technology and infrastructure sensitivities}
+
+Figure~\ref{fig:conditions_sensitivity} shows the \emph{ceteris paribus} effects of battery capacity, charging power, station spacing, and energy consumption on the route-time penalty relative to diesel. Overnight charging is available throughout.
+\begin{figure}[htbp]
+    \centering
+    \captionsetup{skip=4pt}
+    \begin{subfigure}[t]{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/conditions/battery.pdf}
+        \caption{Battery capacity}
+        \label{fig:conditions_battery}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/conditions/power.pdf}
+        \caption{Charging power}
+        \label{fig:conditions_power}
+    \end{subfigure}
+    \smallskip
+    \begin{subfigure}[t]{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/conditions/spacing.pdf}
+        \caption{Station spacing}
+        \label{fig:conditions_spacing}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/conditions/consumption.pdf}
+        \caption{Energy consumption}
+        \label{fig:conditions_consumption}
+    \end{subfigure}
+    \caption{Sensitivity analysis of the additional time relative to diesel. Bars show means, and lines cover the middle 50\% of values across instances. %
+    }
+    \label{fig:conditions_sensitivity}
+\end{figure}
+
+We observe that battery capacity strongly affects performance. Increasing capacity from 300 to 1000~kWh reduces the mean time penalty from 3.10\% to 0.13\%, with 40 of 43 instances matching diesel duration at the largest capacity. 
+Higher charging power provides smaller gains. Increasing power from 350 to 1000~kW reduces the mean penalty from 1.46\% to 0.69\%, while the number of instances matching diesel duration remains at 11. 
+
+Station spacing also matters: increasing the maximum spacing from 60 to 100~km raises the mean penalty from 1.46\% to 2.86\%. The effect of station spacing is not always monotonic. On long routes, the mean time penalty is higher at 40 km spacing (2.04\%) than at 60 km (1.84\%). Because station locations are generated separately for each spacing, even a denser network can shift chargers away from the most suitable break and rest locations.
+
+Finally, higher energy consumption sharply increases time penalties. At 2.08~kWh/km, the mean penalty reaches 4.37\%, compared with 1.46\% at the base consumption of 1.49~kWh/km. For long routes, the additional time relative to diesel rises from 2.4 to 6.1~hours on average. 
+
+\subsection{The value of partial versus full charging}
+\label{sec:results_partial_full}
+
+Figure~\ref{fig:paired_route_time} shows the route time saved by allowing partial charging, expressed as a percentage of the route duration when the truck charges to full capacity at every charging stop.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/charging_policy/paired_route_time.pdf}
+        \caption{Route time saved by allowing partial charging, as a percentage of full-charging route duration. Dots represent instances, diamonds mark the mean.}
+    \label{fig:paired_route_time}
+\end{figure}
+Partial charging shortens every route in the benchmark. The percentage savings are modest, but on long routes they amount to more than an hour on average.
+
+Figure~\ref{fig:charging_example} illustrates how these savings arise by comparing battery-energy profiles for the instance with the largest absolute saving: \verb|long_cl3_cu12_Balanced|. 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/charging_policy/battery_profiles.pdf}
+    \caption{Battery-energy profiles under full and partial charging for \texttt{long\_\allowbreak cl3\_\allowbreak cu12\_\allowbreak Balanced}. }
+    \label{fig:charging_example}
+    \label{fig:battery_profiles}
+\end{figure}
+Both schedules use 13 charging sessions, seven breaks, and six daily rests. Charging overlaps a break or daily rest in every session. Requiring the battery to reach full capacity prolongs the breaks by a combined 114.8 minutes relative to partial charging, accounting for the entire difference in route duration.
+
+
+\subsection{Simple scheduling rules}
+\label{sec:results_simple_rules}
+
+We compare the driver-inspired heuristic from  Section~\ref{sec:driver_heuristic} with the labeling algorithm to assess the value of "smart planning". Figure~\ref{fig:heuristic_premiums} shows the heuristic’s route-time premium.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/simple_rules/overlap_premium.pdf}
+    \caption{Additional route time of the driver-inspired heuristic relative to the labeling algorithm at a one-hour synchronization horizon. Dots represent instances, diamonds mark the mean.}
+    \label{fig:heuristic_premiums}
+    \label{fig:overlap_premium}
+\end{figure}
+The heuristic produces feasible schedules for all instances, but route durations are on average 4.66\% longer than with the labeling algorithm. 
+
+The distribution is strongly affected by a small number of routes. Six heuristic schedules contain one more daily rest than the corresponding labeling solution. The two largest percentage premiums, 32.5\% and 31.6\%, both occur on short routes and correspond to an additional 11-hour daily rest. These cases illustrate how local scheduling decisions can lead to substantial delays later in the route.
+
+The synchronization horizon determines how early the heuristic may take an upcoming break or rest at a charging station. A short horizon limits opportunities for early synchronization, while a long horizon allows breaks or rests to be taken well before they become mandatory. Figure~\ref{fig:sync_horizon} shows how the driver-inspired heuristic performs when this parameter is varied from zero to 120 minutes.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/simple_rules/sync_horizon.pdf}
+    \caption{Sensitivity of the driver-inspired heuristic to the synchronization horizon. The line shows the mean route-time premium over partial-charging labeling and the shaded band spans the interquartile range across instances. %
+    }
+    \label{fig:sync_horizon}
+\end{figure}
+Performance is not monotone in the horizon. The mean premium is 5.75\% at zero minutes and reaches its lowest observed value, 3.77\%, at 45 minutes. It then increases to 4.66\% at the base horizon of 60 minutes and 13.87\% at 120 minutes. Variation across routes also increases substantially at the longer horizons. Allowing earlier synchronization is therefore beneficial only up to a point. 
+
+
+
+\section{Concluding remarks}
+\label{sec:concluding_remarks}
+
+This paper examined the operation of BETs on multi-day freight routes, considering how charging can be coordinated with mandatory breaks and daily rests. We used a functional labeling algorithm to jointly schedule charging, mandatory breaks, and daily rests, and evaluated it using benchmark routes constructed based on input from freight operators. We identified conditions under which electric trucks can complete these routes in times close to those of diesel trucks.
+
+At the base settings, representing current vehicle technology and planned charging infrastructure, electric trucks took 1.46\% longer than diesel trucks on average. Nearly all charging was synchronized with breaks and daily rests, meaning that additional breaks accounted for most of the extra route time.
+The sensitivity analysis showed that smaller batteries, lower charging power and higher energy consumption significantly increased route times. 
+Partial charging yielded modest but consistent time savings over full charging. The driver-inspired heuristic produced a feasible schedule for every instance, but its schedules took 4.66\% longer on average than those computed by the functional labeling algorithm. 
+
+Trucking companies should assess electrification route by route. How closely an electric truck can match the diesel schedule depends on the availability of high-power charging at locations suitable for breaks and daily rests, as well as on the truck’s battery capacity and energy consumption. The methods developed in this paper help operators assess a route’s electrification potential by estimating the additional time required relative to diesel. 
+
+For policymakers and infrastructure providers, the results highlight the importance of charging power and station placement. Higher power allows a truck to charge more energy during a short break. Charging during daily rests provided almost half of the charged energy in our experiments, and removing this possibility roughly quadrupled the mean route-time penalty to 5.56\%. This points to charging at rest areas and truck parking facilities as a priority. Charging station locations matter even on a corridor with closely spaced stations. On long routes, the 60 km layout aligned better on average with drivers’ breaks and daily rests than the denser 40 km layout. Corridor planning should therefore consider where along a route drivers are likely to need a break or daily rest.
+
+The analysis considers prescribed routes under deterministic operating conditions. Travel times and energy consumption are known in advance, and trucks can charge without queuing. Booking a charging slot can make charger availability predictable and support planning before departure. However, if a truck arrives late or has to wait for a charger, the driver may be unable to complete charging during a break or daily rest. Future work could therefore examine how uncertainty in travel times, energy consumption, and charger availability affects schedule performance and reliability. 
+
+
+
+
+\section*{Acknowledgments}
+
+Steffen J.S. Bakker's research was supported by the Research Council of Norway through the Norwegian Research Centre for Energy Transition Studies (FME NTRANS, project no.~296205) and TRANSPLAN: A transport system within planetary boundaries (project no.~357443). Odd André Hjelkrem's research was supported by the Research Council of Norway through the Green Platform project MegaCharge (project no.~346825).
+
+\section*{CRediT authorship contribution statement}
+
+\textbf{Steffen J.S. Bakker:} Conceptualization, Data curation, Formal analysis, Funding acquisition, Investigation, Methodology, Project administration, Software, Supervision, Validation, Visualization, Writing -- original draft, Writing -- review \& editing.
+\textbf{Mostafa Mohammadi:} Conceptualization, Data curation, Methodology, Software, Validation, Writing -- review \& editing.
+\textbf{Magnus Stålhane:} Conceptualization, Methodology, Supervision, Validation, Writing -- review \& editing.
+\textbf{Odd André Hjelkrem:} Conceptualization, Data curation, Writing -- review \& editing.
+\textbf{Johan Stafseng:} Conceptualization.
+
+\section*{Declaration of Generative AI and AI-assisted technologies in the manuscript preparation process.}
+
+During the preparation of this work, the authors used ChatGPT and Codex (OpenAI) to assist with language and phrasing, algorithm development and implementation, code restructuring, visualization, and the development and refinement of mathematical arguments and proofs. The authors reviewed and edited the AI-assisted material, checked the mathematical arguments, and validated the code and computational results. The authors take full responsibility for the content of this publication.
+
+
+\bibliography{references} %
+
+
+
+%------------------------------------------------%
+\newpage
+\appendix
+%------------------------------------------------%
+
+
+
+
+
+
+%------------------------------------------------%
+\newpage
+\section{Driver-inspired sequential heuristic}
+\label{app:driver_heuristic}
+%------------------------------------------------%
+
+
+
+\begin{algorithm}[!htbp]
+\caption{Driver-inspired sequential heuristic}
+\label{alg:driver_heuristic}
+\small
+\begin{algorithmic}[1]
+\Require Prescribed route, battery capacity \(B\), charging power \(P_{\mathrm{ch}}\),
+         consumption rate \(\alpha\), CS spacing \(d_{\mathrm{CS}}\),
+         synchronization horizon \(t_{\mathrm{sync}}\), policy
+         \(p\in\{\textsc{Full},\textsc{Overlap}\}\)
+\Ensure Feasible activity schedule or an infeasibility declaration
+
+\State Insert the charging opportunities along the prescribed route
+\State Initialize time and HoS counters to zero and \(\mathrm{SOC}\gets B\)
+
+\For{each next route node or charging opportunity \(j\)}
+    \While{\(j\) has not been reached}
+        \State Set \(\Delta\) to the minimum of the remaining travel time,
+               time to the next mandatory break, and time to the next daily rest
+        \State Drive for \(\Delta\); update time, SOC, and HoS counters
+        \If{an HoS limit binds before reaching \(j\)}
+            \State Take a daily rest if required; otherwise take a break
+            \Comment{Rule 4}
+        \EndIf
+    \EndWhile
+
+    \If{\(j\) is a charging station}
+        \State Compute energy \(E_{\mathrm{next}}\) needed to reach the next
+               charging opportunity or destination
+        \State Compute times \(t_B\) and \(t_R\) until a break and daily rest
+               become mandatory
+
+        \If{\(\mathrm{SOC}<E_{\mathrm{next}}\)}
+            \State Select a daily rest if \(t_R<t_{\mathrm{sync}}\);
+                   otherwise select a break
+            \State Mark the stop as necessary charging
+            \Comment{Rule 2}
+        \ElsIf{\(t_R<t_{\mathrm{sync}}\) or \(t_B<t_{\mathrm{sync}}\)}
+            \State Select a daily rest if \(t_R<t_{\mathrm{sync}}\);
+                   otherwise select a break
+            \State Mark the stop as early synchronization
+            \Comment{Rule 3}
+        \Else
+            \State Pass the charging station without stopping
+            \Comment{Rule 1}
+            \State \textbf{continue}
+        \EndIf
+
+        \If{\(p=\textsc{Full}\)}
+            \State Set target SOC to \(B\)
+        \Else
+            \State Set target SOC to the energy obtainable during the selected
+                   break or rest
+            \State Increase target SOC to \(E_{\mathrm{next}}\) if required
+        \EndIf
+
+        \If{a break and its excess charging time violate the daily elapsed limit}
+            \State Replace the break by a daily rest
+        \EndIf
+        \State Perform charging and the selected break or rest concurrently
+
+    \Else
+        \If{service at \(j\) would violate an HoS elapsed-time limit}
+            \State Take the required break or daily rest
+        \EndIf
+        \State Perform service at \(j\)
+    \EndIf
+\EndFor
+
+\State \Return schedule if valid; otherwise report that no feasible schedule was found
+\end{algorithmic}
+\end{algorithm}
+
+\newpage
+\input{Proofs_steffen}
+
+
+
+%%%%%%%%%%%%%%%%%
+\end{document}
+%%%%%%%%%%%%%%%%%
+
+
+

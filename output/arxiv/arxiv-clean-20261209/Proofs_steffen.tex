@@ -1,0 +1,80 @@
+\section{Proofs}\label{app:functional-proofs}
+
+
+\begin{proof}[Proof of Proposition~\ref{prop:virtual_driving}]
+Let $g(S)=\min_{r\in\RH}\{t_r-T_k^r(S)\}$ and $\ell=T_k^{\tnext}$. Feasibility and the definition of $\Delta$ give $0\le\delta(S)=\min\{\ell,g(S)\}\le\Delta\le\ell$. At the common position,
+\[
+ \omega(S)=\max\{0,\Delta-g(S)\}=\Delta-\delta(S).
+\]
+If $g(S)\ge\ell$, then $\delta(S)=\Delta=\ell$ and both sides are zero. Otherwise, $\delta(S)=g(S)$ gives the equality directly. Driving updates are additive, so reversing $\omega(S)$ after the common drive leaves exactly $\Delta-\omega(S)=\delta(S)$ driving hours. Applying the interruption and restoring $\omega(S)$ gives the stated identity.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:functional_structure}]
+Starting a leg translates the energy argument; driving and visits add constants to the relevant resources. These operations preserve \eqref{eq:functional_representation}. With coefficients $a_r,b_r$ after the common drive, \eqref{eq:omega} gives
+\[
+ \omega(S)=\max\{a_\omega,b_\omega+\rho S\},\qquad
+ a_\omega=\max\{0,\max_{r\in\RH}(a_r-t_r)\},\qquad
+ b_\omega=\max_{r\in\RH}(b_r-t_r).
+\]
+A modified interruption assigns $\omega$ to reset resources and preserves or adds constants to the others. Restricting the energy interval also preserves the form. Induction completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:charging_segments}]
+By Proposition~\ref{prop:functional_structure}, a residual-driving function has at most one interior breakpoint. If no daily rest occurs after the previous station, the two rest-related resources remain affine. Otherwise, the last daily rest assigns the same residual-driving function to both; later breaks add only a constant to daily elapsed time, so they preserve this shared breakpoint. Similarly, the break-related resources are affine until their first reset, and their last break or rest assigns them the same function. Starts translate breakpoint energies equally, while driving and service add constants. Each pair therefore contributes at most one distinct interior breakpoint.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:slope_invariant}]
+The assumptions imply both inequalities immediately after charging. Starts, driving and service preserve slopes. On any affine subinterval, the maximum defining $\omega$ has slope zero or the slope of a regulatory resource, hence at most $\beta^{\eer}$. A modified break assigns $\omega$ to both break-related resources and leaves the daily-resource slopes unchanged. A modified rest assigns $\omega$ to all four resources. Thus both inequalities hold by induction.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:affine_charging}]
+Fix $y<B$. By \eqref{eq:mf-out}, the admissible arrival interval is $[L,\min\{U,y-h/\rho\}]$, and additional charging takes $\rho(y-x)-h$. Departure time has slope $\rho-\rho=0$ in $x$; driving-resource slopes are $\beta^d$, non-reset elapsed-time slopes are $\beta^e-\rho$, and reset resources are zero. If a driving slope is $\rho$, condition~\eqref{eq:mf-compat} makes every non-reset elapsed slope $\rho$. All outgoing resources are then nondecreasing in $x$, so $L$ is a joint minimizer. Otherwise, all are nonincreasing, giving the upper endpoint $\min\{U,y-h/\rho\}$.
+
+For $y=B$, every $x\in[L,U]$ is admissible. Below $B-h/\rho$ the same slope calculation applies; above it, additional charging time is zero and all outgoing values are nondecreasing in $x$. A rising driving resource therefore still gives $L$. Otherwise, the values are nonincreasing below the threshold and nondecreasing above it, giving the threshold clipped to $[L,U]$. These minima are attained because the endpoints retain the stated overlap option. A joint minimizer satisfies the outgoing resource limits whenever any arrival choice does.
+
+For the induction between stations, an incoming ordering $\beta^{\eeb}\le\beta^{\eer}$ is also preserved. On a branch with fixed $x^*$, driving resources are constant and non-reset elapsed-time resources have slope $\rho$ in $y$. On a branch with $x^*(y)=y-h/\rho$, additional charging time is zero: driving resources were already constant and elapsed-time slopes are inherited. Break overlap resets only the break-related pair; rest overlap resets all four resources. Thus the elapsed-time ordering holds in both cases. Route time has slope $\rho$ on every outgoing interval of positive length. A singleton arrival uses the fixed-energy calculation, and $y=B$ is retained separately.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:charging-coverage}]
+With rest overlap, no elapsed-time resource remains in \eqref{eq:mf-compat}. With break overlap, Proposition~\ref{prop:slope_invariant} guarantees the condition for $\eer$. Without overlap, its inequalities leave only $\beta^{\ddr}=\rho$ and $\beta^{\eeb}=0$ as a violation. The previous charging extension produced constant driving-resource functions, so a modified daily rest must have changed the slope of $\ddr$. Since the last such rest assigned the same function to all four resources, at least one later break is needed to give $\eeb$ a different slope. Both interruptions lie between the previous and current stations.
+
+Fix an arrival energy and let $m\ge1$ breaks follow its last daily rest. From that rest to the station, driving and driving plus service are bounded by $D_g$ and $D_g+V_g$. Condition~\eqref{eq:station-gap} therefore permits driving and service without another interruption; the daily limits are weaker than these two bounds. Taking one break at the station instead of the $m$ earlier breaks reduces route time and daily elapsed time by $(m-1)\tbr$, leaves daily driving and energy unchanged, and resets both break-related resources. The final break fits within the daily elapsed-time limit because its value is no larger than at the original feasible arrival. Earlier service is allowed because there are no time windows.
+
+The ordinary arcs generate this continuation from the label after the last rest. For the chosen energy, even its residual driving is feasible under \eqref{eq:station-gap}. On each subsequent leg, direct driving to the next route node is feasible. The maximum in \eqref{eq:delta_functional}, capped at that node, therefore reaches it. Visits and starts to fit repeat this step through any customers. At the station, the break has zero residual driving; a zero drive connects fit to dull if needed. The chosen energy survives every feasibility check. If a label is dominated, a schedule in the dominating label has no larger resources and at least as much energy at the same position, so it can follow the same direct continuation. Matching overlap options preserve the final station break.
+
+The resulting arrival has break overlap and satisfies \eqref{eq:mf-compat}. It can reach each original departure energy, or a higher one through free charging, with no more additional charging time. Proposition~\ref{prop:affine_charging} preserves this improvement jointly for all resources. The argument holds for every incoming energy, including separately retained boundary energies; several ordinary labels may together cover the interval.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:functional-exact}]
+\emph{Interruption locations.} Start from a feasible schedule on a leg and let $\delta$ be its maximum direct drive. There is no service or charging inside the leg. In any feasible continuation, replace the interruptions up to that position by one daily rest there if they include a rest, or one break if they include only breaks. Direct driving to $\delta$ is feasible by definition. At the same position, the replacement has no larger time or regulatory resources: a rest resets all four, while a break resets two and does not increase either daily resource. Repeating this argument shows that first binding limits and route-node boundaries suffice. An interruption immediately after station charging can precede and overlap it with no worse resources or time, so no station-to-dull start arc is needed.
+
+\emph{Common positions.} Fix an energy and write $c^r$ for its regulatory resource values at the common position. The available driving $\sigma$ starts at a feasible point and satisfies
+\begin{equation}
+ 0\le c^r-\sigma\le t_r\quad r\in\RH,\qquad \sigma\ge0.
+ \label{eq:appendix-prefix}
+\end{equation}
+Driving adds equally to $c^r$ and $\sigma$. A modified rest sets both to $\omega$; a modified break does so for the break-related pair, and its placement tests preserve the bounds for the daily resources. Positive service and charging reset $\sigma$ only at a feasible point. Thus \eqref{eq:appendix-prefix} is invariant.
+
+Reversing $\omega=\max\{0,\max_{r\in\RH}(c^r-t_r)\}$ driving hours reaches the first binding limit within this available driving, or the current position if no limit binds. The guard $\omega\le\sigma$ prevents crossing earlier activities. The choice of $\Delta$ advances the common position at least to each schedule's next binding limit, unless the leg ends first; a limit already passed requires no additional drive. The modified extensions insert the interruption at its actual location. Further driving extensions, possibly of zero length, and modified interruptions insert any additional interruptions in order. Visit and service checks ensure feasibility before the schedule leaves the leg.
+
+\emph{Dominance.} Consider the schedules compared in labels $A$ and $C$ by \eqref{eq:ev-dom}. Reversing $\sigma_C$ driving hours reaches a point within $A$'s available driving because $\sigma_A\ge\sigma_C$. At that point,
+\[
+ 0\le c_A^r-\sigma_C\le c_C^r-\sigma_C\le t_r\qquad r\in\RH.
+\]
+The first inequality follows from $c_A^r\ge\sigma_A$ in \eqref{eq:appendix-prefix}; the others follow from resource dominance and $C$'s invariant. Hence $A$ has a feasible partial schedule there with no larger time or resources and at least as much energy. It can perform the driving and interruptions needed by $C$, then its continuation, with no greater charging time. The preceding location argument gives a representative using the algorithm's extensions. Matching overlap options preserve synchronization. Thus dominance also applies when the common-position values are provisional.
+
+\emph{Charging.} The first station is reached from singleton-energy labels, whose charging choices are represented directly. The proof of Proposition~\ref{prop:affine_charging} shows that charging produces constant driving resources, ordered elapsed-time slopes and route-time slope $\rho$ on non-singleton intervals. Non-charging extensions preserve the route-time slope, and Proposition~\ref{prop:slope_invariant} gives the regulatory slope ordering. At the next station, Proposition~\ref{prop:affine_charging} therefore covers every compatible interval. Proposition~\ref{prop:charging-coverage} covers every incompatible interval through an ordinary continuation from before that station. Endpoints with different overlap options are retained separately. Induction over stations, together with the preceding dominance argument, preserves a schedule no worse than any feasible schedule.
+
+\emph{Termination and optimality.} Every activity cycle contains an interruption of at least $\tbr>0$ hours. The finite horizon bounds their number; the route has finitely many nodes and each extension produces finitely many intervals. Hence the search terminates. All extensions add nonnegative time, so current route time plus remaining driving and service bounds every completion from below. A better schedule than the first selected destination would therefore still have a label with a smaller bound awaiting extension. This is impossible under the selection rule. Every accepted schedule passes the physical feasibility checks; if no destination survives, completeness implies infeasibility.
+\end{proof}
+
+\paragraph{Sufficient parameter check.}
+The experiment generator places at least one station on each customer leg: at its midpoint when there is only one, and at intervals of $d_{\rm CS}/v$ driving hours otherwise. The first and last stations are therefore within $d_{\rm CS}/v$ hours of the adjacent customers. Consecutive stations on the route enclose at most $2d_{\rm CS}/v$ driving hours and one customer service. Thus $D_g\le2d_{\rm CS}/v$ and $V_g\le s_{\max}$, so \eqref{eq:station-gap-parameters} implies \eqref{eq:station-gap}.
+
+\begin{proposition}[Preservation of a common breakpoint]\label{prop:breakpoint_preservation}
+Suppose all four regulatory resources have the form $c_r+\rho\max\{0,S-S^{\mathrm{bp}}\}$ with the same interior breakpoint $S^{\mathrm{bp}}$. If a driver limit determines the common increment, an immediately following modified break or rest preserves this breakpoint, provided it remains inside the surviving energy interval.
+\end{proposition}
+\begin{proof}
+Write $g(S)=\rho\max\{0,S-S^{\mathrm{bp}}\}$. After the common drive,
+$\omega(S)=\max\{0,c+g(S)\}$ with $c=\max_{r\in\RH}(c_r+\Delta-t_r)$. At the lower endpoint, $g=0$. When a driver limit determines a positive $\Delta$, the largest excess $c$ is zero; if that limit already binds or is exceeded and $\Delta=0$, then $c\ge0$. Thus $\omega=c+g$ in either case. Reset resources receive this function, and the others receive only constant additions, so all retain the breakpoint $S^{\mathrm{bp}}$.
+\end{proof}

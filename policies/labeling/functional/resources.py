@@ -101,6 +101,10 @@ class UnsupportedChargingInterval(ValueError):
         self.diagnostic = diagnostic or {}
 
 
+class ChargingSlopeConflict(UnsupportedChargingInterval):
+    """Driving and non-reset elapsed resources prefer different arrival energies."""
+
+
 @dataclass(frozen=True, slots=True)
 class ChargePiece:
     lower: float
@@ -126,7 +130,7 @@ def charge_interval(resources, lower, upper, capacity, rho, overlap=0.0,
     reset = {ELAPSED_B, ELAPSED_R} if context == "rest" else ({ELAPSED_B} if context == "break" else set())
     driving_slope = max(slopes[DRIVE_R], slopes[DRIVE_B])
     if driving_slope and any(slopes[e] < driving_slope for e in (ELAPSED_R, ELAPSED_B) if e not in reset):
-        raise UnsupportedChargingInterval(
+        raise ChargingSlopeConflict(
             f"Charging slope condition (36) fails on SOC [{lower:.9g}, {upper:.9g}]: "
             f"slopes={slopes}, synchronization={context}. The supplied methodology "
             "does not specify an exact finite extension for this case.",

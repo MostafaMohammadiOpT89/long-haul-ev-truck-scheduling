@@ -1,31 +1,31 @@
 % Include after \appendix in the full paper, after the chapter has been included.
-\section{Proofs for the functional labeling formulation}\label{app:functional-proofs}
-We use the resource windows, functional extensions, and notation of Section~\ref{sec:ev-functional}.
+\section{Proofs for the labeling formulation}\label{app:functional-proofs}
+We use the resource windows, resource extensions, and notation of Section~\ref{sec:ev-functional}.
 
 \subsection{Common driving increment and residual driving}\label{proof:virtual_driving}
 \begin{proof}[Proof of Proposition~\ref{prop:virtual_driving}]
-By \eqref{eq:delta_functional}, the slack used for each clock is at least its slack at any given $S$. Taking the minimum with the common remaining leg time therefore gives $\Delta\ge\delta(S)$. Put $g(S)=\min_{r\in\RH}(t_r-T_k^r(S))$ and let $\ell=T_k^{\tnext}$. Then $\delta(S)=\min\{\ell,g(S)\}$. At the common position the largest excess is
+By \eqref{eq:delta_functional}, the slack used for each regulatory resource is at least its slack at any given $S$. Taking the minimum with the common remaining leg time therefore gives $\Delta\ge\delta(S)$. Put $g(S)=\min_{r\in\RH}(t_r-T_k^r(S))$ and let $\ell=T_k^{\tnext}$. Then $\delta(S)=\min\{\ell,g(S)\}$. At the common position the largest excess is
 \[
   \omega(S)=\max\{0,\Delta-g(S)\}=\Delta-\delta(S).
 \]
-Indeed, if $g(S)\ge\ell$, we have $\delta(S)=\Delta=\ell$ and the excess is zero. Otherwise $\delta(S)=g(S)\le\Delta$. Driving updates add. Removing $\omega(S)$ from the common drive therefore gives exactly the clocks after $\delta(S)$ hours of driving. Applying the physical interruption and restoring $\omega(S)$ gives the stated identity. The placement and visit tests determine whether the resulting sequence is physically admissible.
+Indeed, if $g(S)\ge\ell$, we have $\delta(S)=\Delta=\ell$ and the excess is zero. Otherwise $\delta(S)=g(S)\le\Delta$. Driving updates add. Removing $\omega(S)$ from the common drive therefore gives exactly the resource values after $\delta(S)$ hours of driving. Applying the physical interruption and restoring $\omega(S)$ gives the stated identity. The placement and visit tests determine whether the resulting sequence is physically admissible.
 \end{proof}
 
-\subsection{Functional representation}\label{proof:functional_structure}
+\subsection{Representation of the resource functions}\label{proof:functional_structure}
 \begin{proof}[Proof of Proposition~\ref{prop:functional_structure}]
-Starting a new leg translates the energy argument by its reserved demand. A drive adds the common $\Delta$ to the clocks, and a visit adds the fixed service time to the applicable clocks. All three operations preserve \eqref{eq:functional_representation}. Write $a_r,b_r$ for the clock coefficients after the common drive. The largest excess in \eqref{eq:omega} has the same form:
+Starting a new leg translates the energy argument by its reserved demand. A drive adds the common $\Delta$ to route time and all regulatory resources, and a visit adds the fixed service time to route time and the elapsed-time resources. All three operations preserve \eqref{eq:functional_representation}. Write $a_r,b_r$ for the coefficients of the resource functions after the common drive. The largest excess in \eqref{eq:omega} has the same form:
 \[
  \omega(S)=\max\{a_\omega,b_\omega+\rho S\},\qquad
  a_\omega=\max\{0,\max_{r\in\RH}(a_r-t_r)\},\qquad
  b_\omega=\max_{r\in\RH}(b_r-t_r).
 \]
-Table~\ref{tab:mf-modified} assigns this function to a reset clock and adds a constant to, or preserves, each other clock. Clipping the domain restricts a function to a smaller interval. Induction gives the result for any sequence of these extensions.
+Table~\ref{tab:mf-modified} assigns this function to a reset regulatory resource and adds a constant to, or preserves, each other resource in $\RH\cup\{\mathrm{time}\}$. Clipping the domain restricts a function to a smaller interval. Induction gives the result for any sequence of these extensions.
 \end{proof}
 
 \subsection{Number of regulatory breakpoints}\label{proof:charging_segments}
 \begin{proof}[Proof of Proposition~\ref{prop:charging_segments}]
-Before the first rest following a charging
-extension, the rest-related resources remain
+Before the first rest following charging
+at the previous station, the rest-related resources remain
 affine. Whenever a break is performed, the
 two break-related resources are assigned the
 same residual driving function and hence share
@@ -50,8 +50,8 @@ at most two distinct interior breakpoints.
 
 \subsection{Ordering of regulatory slopes}\label{proof:slope_invariant}
 \begin{proof}[Proof of Proposition~\ref{prop:slope_invariant}]
-The property holds immediately after the
-charging extension by assumption.
+The property holds immediately after charging
+at the previous station by assumption.
 
 The start, driving, and visit REFs preserve
 the slopes of the regulatory resource functions.
@@ -73,48 +73,48 @@ induction.
 
 \subsection{Preservation of a common breakpoint}\label{proof:breakpoint_preservation}
 \begin{proof}[Proof of Proposition~\ref{prop:breakpoint_preservation}]
-Write $g(S)=\rho(S-k)_+$. The common drive gives clock $r$ the value $c_r+\Delta+g(S)$. Consequently $\omega(S)=\max\{0,c+g(S)\}$, where $c=\max_r(c_r+\Delta-t_r)$. At the lower endpoint $g(\loS_i)=0$. If a driver limit determines the increment, at least one clock reaches its upper bound there, so $c\ge0$ and $\omega(S)=c+g(S)$. A modified break or rest assigns this function to its reset clocks. It leaves the slopes of the remaining clocks unchanged. Each retains the same breakpoint wherever the domain still contains it in its interior.
+Write $g(S)=\rho\max\{0,S-S^{\mathrm{bp}}\}$. The common drive gives regulatory resource $r$ the value $c_r+\Delta+g(S)$. Consequently $\omega(S)=\max\{0,c+g(S)\}$, where $c=\max_r(c_r+\Delta-t_r)$. At the lower endpoint $g(\loS_k)=0$. If a driver limit determines the increment, at least one regulatory resource reaches its upper bound there, so $c\ge0$ and $\omega(S)=c+g(S)$. A modified break or rest assigns this function to its reset regulatory resources. It leaves the slopes of the remaining regulatory resources unchanged. Each retains the same breakpoint wherever the domain still contains it in its interior.
 \end{proof}
 
 \subsection{Selection of the incoming SOC}\label{proof:affine_charging}
 \begin{proof}[Proof of Proposition~\ref{prop:affine_charging}]
-Fix an attainable $y<B$. Extra charging takes $\tau(x,y)=\rho(y-x)-h$. Since $T_i^{\rm time}$ has slope $\rho$, departure time is constant in $x$. A driving clock has outgoing slope $\beta^d$ and a non-reset elapsed clock has outgoing slope $\beta^e-\rho$. Reset clocks are constant.
+Fix an attainable $y<B$. Extra charging takes $\tau(x,y)=\rho(y-x)-h$. Since $T_i^{\rm time}$ has slope $\rho$, departure time is constant in $x$. A driving resource has outgoing slope $\beta^d$ and a non-reset elapsed-time resource has outgoing slope $\beta^e-\rho$. Reset regulatory resources are constant.
 
-If some driving clock has slope $\rho$, \eqref{eq:mf-compat} forces every non-reset elapsed clock to have incoming slope $\rho$. Those elapsed clocks remain constant after charging, while the driving clocks are nondecreasing in $x$. The smallest feasible arrival $L$ minimizes all clocks. If neither driving clock rises, both are constant, and each non-reset elapsed clock is nonincreasing in $x$. Their common minimizer is the largest feasible arrival, $\min\{U,y-h/\rho\}$.
+If some driving resource has slope $\rho$, \eqref{eq:mf-compat} forces every non-reset elapsed-time resource to have incoming slope $\rho$. Those elapsed-time resources remain constant after charging, while the driving resources are nondecreasing in $x$. The smallest feasible arrival energy $L$ minimizes route time and all regulatory resources. If neither driving resource rises, both are constant, and each non-reset elapsed-time resource is nonincreasing in $x$. Their common minimizer is the largest feasible arrival energy, $\min\{U,y-h/\rho\}$.
 
-At $y=B$, put $s_0=B-h/\rho$. For $x\le s_0$ the same argument applies. Above $s_0$ the truck is full within the overlap, $\tau=0$, and time and all active clocks are nondecreasing in $x$. Hence with constant driving clocks one can choose $s_0$ clipped to $[L,U]$. When a driving clock rises, $L$ still minimizes all clocks. If any arrival on the interval meets the resource windows at this departure energy, the joint minimizer does also.
+At $y=B$, put $s_0=B-h/\rho$. For $x\le s_0$ the same argument applies. Above $s_0$ the truck is full within the overlap, $\tau=0$, and time and all regulatory resources not reset by the interruption are nondecreasing in $x$. Hence with constant driving resources one can choose $s_0$ clipped to $[L,U]$. When a driving resource rises, $L$ still minimizes route time and all regulatory resources. If any arrival energy in the interval meets the resource windows at this departure energy, the joint minimizer does also.
 \end{proof}
 
 \subsection{Breakpoints for a stretch with several charging opportunities}\label{app:mf-stretch}
 
 Fix an incoming energy $x$, an available overlap $h$ and a downstream target reached without a new interruption. Service at the target is included. Let $Q$ be total energy consumption and suppose that each gap between the current station, intervening charging opportunities and the target fits one battery. There is no prescribed terminal reserve. These are the assumptions of the local calculation.
 
-If $Q\le B$, the truck can cover the entire stretch by acquiring the energy it needs at the current station. It buys at least $(Q-x)_+$ in total, which requires at least $(\rho(Q-x)-h)_+$ additional time. Taking the available overlap up to capacity and, if necessary, charging further to $Q$ attains that bound. If $Q>B$, at most $B$ kWh can leave the current station, so at least $Q-B$ kWh must be bought later. Filling at the current station costs $(\rho(B-x)-h)_+$ additional hours. The remaining $Q-B$ kWh can be purchased en route by buying just the shortfall for the next gap at each opportunity. The truck finishes empty, and its battery stays within its bounds. For any other allocation the later purchase is at least $Q-B$. Moving a unit of energy to the current station while there is capacity cannot increase total uncovered time at equal power. This proves \eqref{eq:mf-multi}. It also minimizes time counted by a clock reset by the current interruption, since all later charging counts in that clock.
+If $Q\le B$, the truck can cover the entire stretch by charging the energy it needs at the current station. It must charge at least $\max\{0,Q-x\}$ in total, which requires at least $\max\{0,\rho(Q-x)-h\}$ additional time. Taking the available overlap up to capacity and, if necessary, charging further to $Q$ attains that bound. If $Q>B$, at most $B$ kWh can leave the current station, so at least $Q-B$ kWh must be charged later. Charging to full at the current station requires $\max\{0,\rho(B-x)-h\}$ additional hours. The remaining $Q-B$ kWh can be charged en route by charging only the shortfall for the next gap at each opportunity. The truck finishes empty, and its battery stays within its bounds. For any other allocation the amount charged later is at least $Q-B$. Moving a unit of energy to the current station while there is capacity cannot increase total uncovered time at equal power. This proves \eqref{eq:mf-multi}. It also minimizes elapsed time since the current interruption, since all later charging adds to it.
 
-Let $d$ and $s$ denote driving and service hours to the target. On an ordinary or synchronized purchase, the target values are $T^r(x)+d$ for driving clocks, $d+s+w_1$ for elapsed clocks reset at the current charge, and $T^r(x)+d+s+w_1+w_0(x)$ for time and the other elapsed clocks. Clock readings after the current charge increase along the stretch, so the target windows suffice once the incoming stop is feasible. On an affine incoming piece, the maximum defining $w_0$ changes branch at $\min(B,Q)-h/\rho$. The window inequalities are linear on either side, giving the endpoints and optional interior kink used in the search. The calculation minimizes time to this target for the stated continuation. A required energy reserve beyond the target is an additional condition.
+Let $d$ and $s$ denote driving and service hours to the target. At a charging stop with or without overlap, the target values are $T^r(x)+d$ for driving resources, $d+s+w_1$ for elapsed-time resources reset at the current charge, and $T^r(x)+d+s+w_1+w_0(x)$ for time and the other elapsed-time resources. Route time and the regulatory resource values do not decrease along the stretch after the current charge, so the target windows suffice once the incoming stop is feasible. On an incoming energy interval where the resource functions are affine, the maximum defining $w_0$ changes branch at $\min(B,Q)-h/\rho$. The window inequalities are linear on either side, giving the endpoints and optional interior kink used in the search. The calculation minimizes time to this target for the stated continuation. A required energy reserve beyond the target is an additional condition.
 
-With full charging, evaluate the branch that fills the current battery and retain passing separately. If the target needs more than one full battery, any sequence of later full refills purchases exactly the consumption up to its last refill, measured from the current station. This follows by summing the amounts needed to refill after each gap. Choose the earliest reachable last-refill station from which the target is within one battery. The resulting later purchase replaces $(Q-B)_+$ in $w_1$, and the departure target in $w_0$ is $B$.
+With full charging, evaluate the branch that fills the current battery and retain passing separately. If the target needs more than one full battery, the total energy charged at later full refills equals the energy consumed up to the last refill, measured from the current station. This follows by summing the amounts needed to refill after each gap. Choose the earliest reachable last-refill station from which the target is within one battery. The resulting amount charged later replaces $\max\{0,Q-B\}$ in $w_1$, and the departure energy target in $w_0$ is $B$.
 
-\section{Driver-clock trade-offs in two routes}\label{app:charging-tradeoff}
+\section{Trade-offs between regulatory resources in two routes}\label{app:charging-tradeoff}
 
 \subsection{Two arrivals on a benchmark route}
 
-On route \texttt{short\_cl3\_cu5\_Balanced}, the driver serves a customer, takes a break, and drives one hour to a station. The break resets the break clocks. The intervening drive rules out using that break for charging at the station. Fix the departure energy at 300~kWh. Table~\ref{tab:mf-trade} compares two arrivals on one incoming segment. Departure time is identical. The lower arrival energy gives 3.3 more minutes of daily driving, while the higher arrival energy gives 3.3 more minutes until the next break. Here $\beta^{\ddr}=\rho$ and $\beta^{\eeb}=0$.
+On route \texttt{short\_cl3\_cu5\_Balanced}, the driver serves a customer, takes a break, and drives one hour to a station. The break resets the two resources reset by a break. The intervening drive rules out using that break for charging at the station. Fix the departure energy at 300~kWh. Table~\ref{tab:mf-trade} compares two arrivals on one incoming segment. Departure time is identical. The lower arrival energy gives 3.3 more minutes of daily driving, while the higher arrival energy gives 3.3 more minutes until the next break. Here $\beta^{\ddr}=\rho$ and $\beta^{\eeb}=0$.
 
 \begin{table}[htbp]\centering\small
 \caption{Remaining driver allowances at the same station and departure energy.}\label{tab:mf-trade}
 \begin{tabular}{@{}rrrr@{}}\toprule
-Arrival (kWh)&Departure time (h)&Daily driving left (min)&Elapsed time left to break (min)\\\midrule
+Arrival energy (kWh)&Departure time (h)&Daily driving left (min)&Elapsed time left to break (min)\\\midrule
 244.059&24.584809&459.422&290.410\\
 263.337&24.584809&456.117&293.715\\\bottomrule
 \end{tabular}
 \end{table}
 
-At fixed departure energy on this affine branch, the two rows also give an exact description of the intervening alternatives. If $x=(1-\lambda)x_0+\lambda x_1$, its outgoing clock vector is $(1-\lambda)\mathbf T'_0+\lambda\mathbf T'_1$ for $0\le\lambda\le1$. A later clock window can cut this segment at a new interior value of $\lambda$. This explains the remaining proof obligation for an exact extension of the functional method. Keeping the endpoints as a representation of an entire segment preserves these arrivals at this station. A general algorithm would also have to propagate the surviving segment through later drives, interruptions and purchases, or prove that a finite selection always retains an optimal member. Treating the endpoints as two separate schedules discards their interpolants.
+At fixed departure energy on this affine branch, the two rows also give an exact description of the intervening alternatives. If $x=(1-\lambda)x_0+\lambda x_1$, its outgoing vector of route time and regulatory resource values is $(1-\lambda)\mathbf T'_0+\lambda\mathbf T'_1$ for $0\le\lambda\le1$. A later resource window can cut this segment at a new interior value of $\lambda$. This explains the remaining proof obligation for an exact extension of the labeling method. Keeping the endpoints as a representation of an entire segment preserves these arrivals at this station. A general algorithm would also have to propagate the surviving segment through later drives, interruptions and charging activities, or prove that a finite selection always retains an optimal member. Treating the endpoints as two separate schedules discards their interpolants.
 
 \subsection{Energy required beyond a daily rest}\label{app:mf-limit}
 
-Table~\ref{tab:mf-route} gives a constructed route in cumulative driving hours. The truck starts with a full 2,500~kWh battery, uses 100~kWh per driving hour, and charges at 100~kW. Partial charging and daily-rest synchronization are allowed under the base clock limits.
+Table~\ref{tab:mf-route} gives a constructed route in cumulative driving hours. The truck starts with a full 2,500~kWh battery, uses 100~kWh per driving hour, and charges at 100~kW. Partial charging and daily-rest synchronization are allowed under the base regulatory limits.
 \begin{table}[htbp]\centering\small
 \caption{A route with two chargers shortly before the second daily rest. Service is in hours.}\label{tab:mf-route}
 \begin{tabular}{@{}lrrrrrrrr@{}}\toprule
@@ -126,13 +126,13 @@ Service (h)&0&2.50&0&0.65&1.60&0&0&0\\\bottomrule
 \end{table}
 
 \paragraph{A lower bound attained by a feasible schedule.}
-The route requires 26.20~h of driving and 4.75~h of service. The nine-hour daily driving limit requires at least two rests. With exactly two, their positions lie in $[8.20,9.00]$ and $[17.20,18.00]$, respectively. Both occur away from a charger. Three further breaks must also occur away from chargers. The first is before A, which is 7.95 driving hours from the origin. The second must occur between the first rest and the start of service at X, because even from position 9.00, driving to X and completing service at U and X requires $3.90+0.65+1.60=6.15$ hours. A third is required after the second rest since at least 8.20 driving hours remain. The route also needs at least 120~kWh of purchased energy, requiring 1.20~h. These charging hours are disjoint from the five interruptions just identified. A lower bound is therefore $26.20+4.75+22+3(0.75)+1.20=56.40$~h. Three or more daily rests already exceed this bound with driving and service alone.
+The route requires 26.20~h of driving and 4.75~h of service. The nine-hour daily driving limit requires at least two rests. With exactly two, their positions lie in $[8.20,9.00]$ and $[17.20,18.00]$, respectively. Both occur away from a charger. Three further breaks must also occur away from chargers. The first is before A, which is 7.95 driving hours from the origin. The second must occur between the first rest and the start of service at X, because even from position 9.00, driving to X and completing service at U and X requires $3.90+0.65+1.60=6.15$ hours. A third is required after the second rest since at least 8.20 driving hours remain. The route also needs at least 120~kWh of energy from charging, requiring 1.20~h. These charging hours are disjoint from the five interruptions just identified. A lower bound is therefore $26.20+4.75+22+3(0.75)+1.20=56.40$~h. Three or more daily rests already exceed this bound with driving and service alone.
 
-Take a break at position 3.50 and a 1.10~h charging break at A, buying 110~kWh. Rest at 8.55, serve U, and take a break immediately before service at X. Arrive at B with 920~kWh, buy 10~kWh there, pass C, and rest at 17.20. Split the last nine driving hours with a break halfway. This schedule attains the lower bound.
+Take a break at position 3.50 and a 1.10~h charging break at A, charging 110~kWh. Rest at 8.55, serve U, and take a break immediately before service at X. Arrive at B with 920~kWh, charge 10~kWh there, pass C, and rest at 17.20. Split the last nine driving hours with a break halfway. This schedule attains the lower bound.
 
 \paragraph{Which arrivals can attain it?}
 A first day with only one break would place that break at or after $8.20-4.50=3.70$ and no later than 4.50. Driving to that point and serving P would already require at least $3.70+2.50=6.20$~h. A second first-day break is therefore necessary. At the lower bound it must overlap charging at A. Of the 1.20~h spent charging, at least 0.75~h is then at A, leaving too little time to cover another whole break at B or C.
 
-Between the break before service at X and the second rest, at least 1.60~h is spent serving X, 4.00~h driving from X to B and 0.30~h driving beyond B. Thus at most $6-1.60-4.00-0.30=0.10$~h remains for charging at B and C together. From B to D the truck needs 930~kWh, so it must arrive at B with at least 920~kWh. It must also finish empty to attain the bound, implying an arrival of at most 930~kWh. All arrivals in this interval can be obtained by moving up to 10~kWh of the purchase at B to A in the schedule above. Even at the upper endpoint the first day takes $8.55+2.50+0.75+1.20=13$~h and meets the elapsed limit.
+Between the break before service at X and the second rest, at least 1.60~h is spent serving X, 4.00~h driving from X to B and 0.30~h driving beyond B. Thus at most $6-1.60-4.00-0.30=0.10$~h remains for charging at B and C together. From B to D the truck needs 930~kWh, so it must arrive at B with at least 920~kWh. It must also finish empty to attain the bound, implying an arrival energy of at most 930~kWh. All arrival energy levels in this interval can be attained by moving up to 10~kWh of the charging at B to A in the schedule above. Even at the upper endpoint the first day takes $8.55+2.50+0.75+1.20=13$~h and meets the elapsed limit.
 
-The relevant incoming piece at B is $[885,945]$~kWh. The next station C requires only 10~kWh to reach. D requires a daily rest en route, so that target lies outside the local calculation. The rule retains 885, 915 and 945~kWh on the piece. Its best complete schedule arrives with 945~kWh and finishes in 56.55~h. Adding 920~kWh to this piece gives 56.40~h, also obtained by the independent exact search. An exact incoming selection must preserve a choice compatible with both the charging time available \emph{before} the rest and the energy needed \emph{after} it.
+The relevant incoming energy interval at B is $[885,945]$~kWh. The next station C requires only 10~kWh to reach. D requires a daily rest en route, so that target lies outside the local calculation. The rule retains 885, 915 and 945~kWh from this interval. Its best complete schedule arrives with 945~kWh and finishes in 56.55~h. Retaining 920~kWh as an additional arrival choice gives 56.40~h, also obtained by the independent exact search. An exact selection of arrival energy must preserve a choice compatible with both the charging time available \emph{before} the rest and the energy needed \emph{after} it.

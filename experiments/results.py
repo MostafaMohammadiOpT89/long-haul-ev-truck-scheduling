@@ -24,7 +24,7 @@ COLUMN_GROUPS = (
      "number_of_break_fully_synchronized_charging_events", "number_of_break_partial_synchronized_charging_events",
      "number_of_unsynchronized_breaks", "number_of_unsynchronized_rests",
      "percentage_of_charging_events_synchronized", "final_battery_energy_min_kWh", "final_battery_energy_max_kWh"),
-    ("number_of_labels_generated", "number_of_labels_dominated", "unsupported_charging_intervals", "num_rule2_sync_stops",
+    ("number_of_labels_generated", "number_of_labels_dominated", "unsupported_charging_intervals", "discarded_charging_intervals", "num_rule2_sync_stops",
      "num_rule3_forced_charges", "num_rule4_road_interruptions", "num_customer_interruptions",
      "num_cs_passed", "num_guard_break_to_rest", "termination_status", "reason_if_infeasible",
      "error", "validation_errors", "schema_version", "input_sha256", "provenance"),

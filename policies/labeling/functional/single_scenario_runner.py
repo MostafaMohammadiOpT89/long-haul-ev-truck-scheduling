@@ -3,7 +3,7 @@ import time
 from .network import load_route
 from .solver import Solver
 from .schedule import reconstruct, summarize
-from .resources import TIME, UnsupportedChargingInterval
+from .resources import TIME, EPS, UnsupportedChargingInterval
 from main_parameter_settings import FUNCTIONAL_CHARGING_FALLBACK
 
 
@@ -34,9 +34,15 @@ def run_labeling_one(instance_name, instance_path, consumption, distance_per_cs,
     result.update(charging_fallback=charging_fallback, charging_fallback_used=solver.fallback_count > 0,
                   unsupported_charging_intervals=solver.fallback_count,
                   solution_class="heuristic" if solver.fallback_count else "pdf_rules")
+    if charging_fallback == "structural":
+        result.update(solution_class="conditional_exact", optimality_proven=completed,
+                      discarded_charging_intervals=solver.discarded_charging_intervals,
+                      solver_details=dict(station_section_conditions=solver.station_conditions,
+                                          arithmetic="floating_point", resource_tolerance=EPS))
     if issue is not None:
         result.update(feasible=None, timed_out=False, termination_status="unsupported_methodology",
-                      error=str(issue), solver_details={"methodology_diagnostic": issue.diagnostic})
+                      error=str(issue))
+        result.setdefault("solver_details", {})["methodology_diagnostic"] = issue.diagnostic
         return result
     if best is None:
         result.update(total_route_time_hours=None, reason_if_infeasible="time_limit" if not completed else "no_feasible_path")
@@ -50,7 +56,9 @@ def run_labeling_one(instance_name, instance_path, consumption, distance_per_cs,
     # Independent scalar replay is also called by the batch runner. Perform it
     # here too so direct Python callers receive the same feasibility guarantees.
     from experiments.results import validate_result
-    result.update(summarize(timeline, beyond_minimum))
+    summary = summarize(timeline, beyond_minimum)
+    result.setdefault("solver_details", {}).update(summary.pop("solver_details", {}))
+    result.update(summary)
     if solver.first_fallback_diagnostic is not None:
         result["solver_details"]["methodology_diagnostic"] = solver.first_fallback_diagnostic
     result.update(activity_timeline=timeline, total_route_time_hours=best.resources[TIME].value(best.lower, solver.rho),

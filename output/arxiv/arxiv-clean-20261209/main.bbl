@@ -1,0 +1,118 @@
+\begin{thebibliography}{20}
+\expandafter\ifx\csname natexlab\endcsname\relax\def\natexlab#1{#1}\fi
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\href}[2]{#2}
+\providecommand{\path}[1]{#1}
+\providecommand{\DOIprefix}{doi:}
+\providecommand{\ArXivprefix}{arXiv:}
+\providecommand{\URLprefix}{URL: }
+\providecommand{\Pubmedprefix}{pmid:}
+\providecommand{\doi}[1]{\href{http://dx.doi.org/#1}{\path{#1}}}
+\providecommand{\Pubmed}[1]{\href{pmid:#1}{\path{#1}}}
+\providecommand{\bibinfo}[2]{#2}
+\ifx\xfnm\relax \def\xfnm[#1]{\unskip,\space#1}\fi
+%Type = Article
+\bibitem[{Archetti \& Savelsbergh(2009)}]{archetti2009trip}
+\bibinfo{author}{Archetti, C.}, \& \bibinfo{author}{Savelsbergh, M.} (\bibinfo{year}{2009}).
+\newblock \bibinfo{title}{The trip scheduling problem}.
+\newblock {\it \bibinfo{journal}{Transportation Science}\/},  {\it \bibinfo{volume}{43}\/}, \bibinfo{pages}{417--431}. \DOIprefix\doi{10.1287/trsc.1090.0278}.
+%Type = Article
+\bibitem[{Bai et~al.(2023)Bai, Li, Johansson \& M{\aa}rtensson}]{bai2023rollout}
+\bibinfo{author}{Bai, T.}, \bibinfo{author}{Li, Y.}, \bibinfo{author}{Johansson, K.~H.}, \& \bibinfo{author}{M{\aa}rtensson, J.} (\bibinfo{year}{2023}).
+\newblock \bibinfo{title}{Rollout-based charging strategy for electric trucks with hours-of-service regulations}.
+\newblock {\it \bibinfo{journal}{IEEE Control Systems Letters}\/},  {\it \bibinfo{volume}{7}\/}, \bibinfo{pages}{2167--2172}. \DOIprefix\doi{10.1109/LCSYS.2023.3285137}.
+%Type = Article
+\bibitem[{Brockmann \& Guajardo(2025)}]{brockmann2025breakandcharge}
+\bibinfo{author}{Brockmann, F.}, \& \bibinfo{author}{Guajardo, M.} (\bibinfo{year}{2025}).
+\newblock \bibinfo{title}{Break-and-charge: Leveraging {EU} regulations to enhance electric truck competitiveness}.
+\newblock {\it \bibinfo{journal}{Sustainability Analytics and Modeling}\/},  {\it \bibinfo{volume}{5}\/}, \bibinfo{pages}{100047}. \DOIprefix\doi{10.1016/j.samod.2025.100047}.
+%Type = Article
+\bibitem[{Cheng \& Lin(2024)}]{cheng_is_2024}
+\bibinfo{author}{Cheng, X.}, \& \bibinfo{author}{Lin, J.} (\bibinfo{year}{2024}).
+\newblock \bibinfo{title}{Is electric truck a viable alternative to diesel truck in long-haul operation?}
+\newblock {\it \bibinfo{journal}{Transportation Research Part D: Transport and Environment}\/},  {\it \bibinfo{volume}{129}\/}, \bibinfo{pages}{104119}. \DOIprefix\doi{10.1016/j.trd.2024.104119}.
+%Type = Article
+\bibitem[{Drexl \& Prescott-Gagnon(2010)}]{drexl2010labelling}
+\bibinfo{author}{Drexl, M.}, \& \bibinfo{author}{Prescott-Gagnon, E.} (\bibinfo{year}{2010}).
+\newblock \bibinfo{title}{Labelling algorithms for the elementary shortest path problem with resource constraints considering {EU} drivers' rules}.
+\newblock {\it \bibinfo{journal}{Logistics Research}\/},  {\it \bibinfo{volume}{2}\/}, \bibinfo{pages}{79--96}. \DOIprefix\doi{10.1007/s12159-010-0022-9}.
+%Type = Misc
+\bibitem[{{European Parliament and Council of the European Union}(2023)}]{eu2023afir}
+\bibinfo{author}{{European Parliament and Council of the European Union}} (\bibinfo{year}{2023}).
+\newblock \bibinfo{title}{Regulation ({EU}) 2023/1804 on the deployment of alternative fuels infrastructure}.
+\newblock \bibinfo{howpublished}{Official Journal of the European Union, L 234, 22 September 2023, pp.~1--47}.
+\newblock \URLprefix \url{https://eur-lex.europa.eu/eli/reg/2023/1804/oj/eng}.
+%Type = Article
+\bibitem[{Goel(2010)}]{goel2010truck}
+\bibinfo{author}{Goel, A.} (\bibinfo{year}{2010}).
+\newblock \bibinfo{title}{Truck driver scheduling in the {European Union}}.
+\newblock {\it \bibinfo{journal}{Transportation Science}\/},  {\it \bibinfo{volume}{44}\/}, \bibinfo{pages}{429--441}. \DOIprefix\doi{10.1287/trsc.1100.0330}.
+%Type = Article
+\bibitem[{Goel \& Irnich(2017)}]{goel2017exact}
+\bibinfo{author}{Goel, A.}, \& \bibinfo{author}{Irnich, S.} (\bibinfo{year}{2017}).
+\newblock \bibinfo{title}{An exact method for vehicle routing and truck driver scheduling problems}.
+\newblock {\it \bibinfo{journal}{Transportation Science}\/},  {\it \bibinfo{volume}{51}\/}, \bibinfo{pages}{737--754}. \DOIprefix\doi{10.1287/trsc.2016.0678}.
+%Type = Article
+\bibitem[{Han et~al.(2025)Han, Yan, Chi \& Park}]{han2025uncertainty}
+\bibinfo{author}{Han, B.}, \bibinfo{author}{Yan, Y.}, \bibinfo{author}{Chi, T.}, \& \bibinfo{author}{Park, Y.} (\bibinfo{year}{2025}).
+\newblock \bibinfo{title}{The electric vehicle routing problem with travel time and energy consumption uncertainty}.
+\newblock {\it \bibinfo{journal}{Transportation Research Part E: Logistics and Transportation Review}\/},  {\it \bibinfo{volume}{202}\/}, \bibinfo{pages}{104211}. \DOIprefix\doi{10.1016/j.tre.2025.104211}.
+%Type = Inproceedings
+\bibitem[{Le~Corguill{\'e} et~al.(2025)Le~Corguill{\'e}, Hacker \& Dolinga}]{le2025real}
+\bibinfo{author}{Le~Corguill{\'e}, J.}, \bibinfo{author}{Hacker, F.}, \& \bibinfo{author}{Dolinga, T.} (\bibinfo{year}{2025}).
+\newblock \bibinfo{title}{Real-world data analysis of battery electric trucks operating in {Germany}}.
+\newblock In {\it \bibinfo{booktitle}{38th International Electric Vehicle Symposium and Exhibition ({EVS38})}\/}.
+\newblock \bibinfo{address}{G{\"o}teborg, Sweden}.
+%Type = Misc
+\bibitem[{{Mercedes-Benz Trucks}(2025)}]{mercedesEactros600}
+\bibinfo{author}{{Mercedes-Benz Trucks}} (\bibinfo{year}{2025}).
+\newblock \bibinfo{title}{{eActros 600}}.
+\newblock \URLprefix \url{https://www.mercedes-benz-trucks.com/int/en/trucks/eactros.html} \bibinfo{note}{accessed 2026-04-06}.
+%Type = Article
+\bibitem[{Nafstad et~al.(2025)Nafstad, Desaulniers \& St{\aa}lhane}]{nafstad2025branch}
+\bibinfo{author}{Nafstad, G.~M.}, \bibinfo{author}{Desaulniers, G.}, \& \bibinfo{author}{St{\aa}lhane, M.} (\bibinfo{year}{2025}).
+\newblock \bibinfo{title}{Branch-price-and-cut for the electric vehicle routing problem with heterogeneous recharging technologies and nonlinear recharging functions}.
+\newblock {\it \bibinfo{journal}{Transportation Science}\/},  {\it \bibinfo{volume}{59}\/}, \bibinfo{pages}{628--646}. \DOIprefix\doi{10.1287/trsc.2024.0725}.
+%Type = Techreport
+\bibitem[{Schiffer et~al.(2017)Schiffer, Laporte, Schneider \& Walther}]{schiffer2017impact}
+\bibinfo{author}{Schiffer, M.}, \bibinfo{author}{Laporte, G.}, \bibinfo{author}{Schneider, M.}, \& \bibinfo{author}{Walther, G.} (\bibinfo{year}{2017}).
+\newblock {\it \bibinfo{title}{The impact of synchronizing driver breaks and recharging operations for electric vehicles}\/}.
+\newblock \bibinfo{type}{Les Cahiers du GERAD} \bibinfo{number}{G-2017-46} GERAD.
+\newblock \URLprefix \url{https://www.gerad.ca/en/papers/G-2017-46}.
+%Type = Article
+\bibitem[{Schneider et~al.(2014)Schneider, Stenger \& Goeke}]{schneider2014electric}
+\bibinfo{author}{Schneider, M.}, \bibinfo{author}{Stenger, A.}, \& \bibinfo{author}{Goeke, D.} (\bibinfo{year}{2014}).
+\newblock \bibinfo{title}{The electric vehicle-routing problem with time windows and recharging stations}.
+\newblock {\it \bibinfo{journal}{Transportation Science}\/},  {\it \bibinfo{volume}{48}\/}, \bibinfo{pages}{500--520}. \DOIprefix\doi{10.1287/trsc.2013.0490}.
+%Type = Article
+\bibitem[{Shoman et~al.(2023)Shoman, Yeh, Sprei, Pl{\"o}tz \& Speth}]{shoman2023battery}
+\bibinfo{author}{Shoman, W.}, \bibinfo{author}{Yeh, S.}, \bibinfo{author}{Sprei, F.}, \bibinfo{author}{Pl{\"o}tz, P.}, \& \bibinfo{author}{Speth, D.} (\bibinfo{year}{2023}).
+\newblock \bibinfo{title}{Battery electric long-haul trucks in {Europe}: Public charging, energy, and power requirements}.
+\newblock {\it \bibinfo{journal}{Transportation Research Part D: Transport and Environment}\/},  {\it \bibinfo{volume}{121}\/}, \bibinfo{pages}{103825}. \DOIprefix\doi{10.1016/j.trd.2023.103825}.
+%Type = Article
+\bibitem[{Tilk \& Goel(2020)}]{tilk2020bidirectional}
+\bibinfo{author}{Tilk, C.}, \& \bibinfo{author}{Goel, A.} (\bibinfo{year}{2020}).
+\newblock \bibinfo{title}{Bidirectional labeling for solving vehicle routing and truck driver scheduling problems}.
+\newblock {\it \bibinfo{journal}{European Journal of Operational Research}\/},  {\it \bibinfo{volume}{283}\/}, \bibinfo{pages}{108--124}. \DOIprefix\doi{10.1016/j.ejor.2019.10.038}.
+%Type = Misc
+\bibitem[{{Volvo Trucks}(2025{\natexlab{a}})}]{volvo2025fhaero}
+\bibinfo{author}{{Volvo Trucks}} (\bibinfo{year}{2025}{\natexlab{a}}).
+\newblock \bibinfo{title}{600 km range and superfast charging: Meet {Volvo}'s new electric truck}.
+\newblock \URLprefix \url{https://www.volvotrucks.com/en-en/news-stories/press-releases/2025/may/600-km-range-and-superfast-charging-meet-volvo-s-new-electric1.html} \bibinfo{note}{accessed: 2026-08-06}.
+%Type = Misc
+\bibitem[{{Volvo Trucks}(2025{\natexlab{b}})}]{volvofhElectric}
+\bibinfo{author}{{Volvo Trucks}} (\bibinfo{year}{2025}{\natexlab{b}}).
+\newblock \bibinfo{title}{{Volvo FH Electric} specifications}.
+\newblock \URLprefix \url{https://www.volvotrucks.com/en-en/trucks/electric/volvo-fh-electric.html} \bibinfo{note}{accessed 2026-04-06}.
+%Type = Article
+\bibitem[{Z{\"a}hringer et~al.(2024)Z{\"a}hringer, Teichert, Balke, Schneider \& Lienkamp}]{zahringer2024optimizing}
+\bibinfo{author}{Z{\"a}hringer, M.}, \bibinfo{author}{Teichert, O.}, \bibinfo{author}{Balke, G.}, \bibinfo{author}{Schneider, J.}, \& \bibinfo{author}{Lienkamp, M.} (\bibinfo{year}{2024}).
+\newblock \bibinfo{title}{Optimizing the journey: Dynamic charging strategies for battery electric trucks in long-haul transport}.
+\newblock {\it \bibinfo{journal}{Energies}\/},  {\it \bibinfo{volume}{17}\/}, \bibinfo{pages}{973}. \DOIprefix\doi{10.3390/en17040973}.
+%Type = Article
+\bibitem[{Zheng \& Xie(2026)}]{zheng2026joint}
+\bibinfo{author}{Zheng, R.}, \& \bibinfo{author}{Xie, C.} (\bibinfo{year}{2026}).
+\newblock \bibinfo{title}{Joint routing and charging for electric trucks with station-varying charging power and electricity price}.
+\newblock {\it \bibinfo{journal}{Transportation Research Part E: Logistics and Transportation Review}\/},  {\it \bibinfo{volume}{211}\/}, \bibinfo{pages}{104850}. \DOIprefix\doi{10.1016/j.tre.2026.104850}.
+
+\end{thebibliography}

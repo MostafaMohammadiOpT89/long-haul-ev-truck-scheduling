@@ -30,8 +30,10 @@ For labeling methods, choose `legacy` (default), `functional`, or `exact` with
 `LABELING_ALGORITHM` in [main_parameter_settings.py](main_parameter_settings.py)
 or `--labeling-algorithm exact`. The exact solver retains continuous charging
 choices and reports its optimality bound. `functional` uses the December 2026
-methodology with a marked heuristic fallback; `--charging-fallback stop` selects
-strict PDF behavior. See the [exact](docs/exact_labeling.md) and
+methodology. For the manuscript's partial-charging method with overnight charging,
+use `--labeling-algorithm functional --charging-fallback structural`; this checks
+the station-section conditions and uses the proved charging selection without sampling.
+Other functional modes retain their earlier behavior. See the [exact](docs/exact_labeling.md) and
 [functional](docs/functional_labeling.md) algorithm notes.
 Use `--help` for scenario overrides and execution options.
 

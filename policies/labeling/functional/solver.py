@@ -5,10 +5,11 @@ import heapq
 import itertools
 import time
 
-from .resources import (BREAK, REST, SPEED, EPS, LIMITS, TIME, DRIVE_B, ELAPSED_R, ELAPSED_B,
-                        UnsupportedChargingInterval,
+from .resources import (BREAK, REST, SPEED, EPS, LIMITS, TIME, DRIVE_R, DRIVE_B, ELAPSED_R, ELAPSED_B,
+                        UnsupportedChargingInterval, ChargingSlopeConflict,
                         Curve, ZERO, knots, residual, window, restrict_leq, charge_interval,
                         direct_charge_breakpoints, sample_charge_interval)
+from .network import station_section_conditions
 
 
 @dataclass(slots=True, eq=False)
@@ -57,10 +58,20 @@ class Solver:
             raise ValueError(f"Unknown charging policy: {policy}")
         if min(capacity, power, consumption) <= 0:
             raise ValueError("Capacity, power and consumption must be positive")
-        if charging_fallback not in {"stop", "sample", "breakpoints", "multistation"}:
+        if charging_fallback not in {"stop", "sample", "breakpoints", "multistation", "structural"}:
             raise ValueError(f"Unknown charging fallback: {charging_fallback}")
         self.charging_fallback = charging_fallback
         self.fallback_count, self.first_fallback_diagnostic = 0, None
+        self.discarded_charging_intervals = 0
+        self.station_conditions = None
+        if charging_fallback == "structural":
+            if policy != "partial" or not rest_sync:
+                raise ValueError("The manuscript method requires partial charging and daily-rest charging enabled")
+            self.station_conditions = station_section_conditions(route)
+            if not self.station_conditions["satisfied"]:
+                bad = self.station_conditions["violations"][0]
+                raise ValueError(f"The manuscript station-section condition fails between {bad['start']} and {bad['end']}: "
+                                 f"driving={bad['driving_hours']:.6g} h, driving plus service={bad['driving_and_service_hours']:.6g} h")
         self.route, self.capacity, self.rho = route, capacity, 1.0 / power
         self.consumption, self.policy, self.rest_sync = consumption, policy, rest_sync
         self.generated = self.dominated = self.expanded = 0
@@ -145,7 +156,7 @@ class Solver:
     def charge(self, label):
         # With enough energy for the rest of the route, charging cannot improve
         # any resource. This also makes the diesel reference entirely scalar.
-        if label.lower + EPS >= self.energy_to_finish[label.node]:
+        if self.charging_fallback != "structural" and label.lower + EPS >= self.energy_to_finish[label.node]:
             self.start(label)
             return
         # Full charging has a discrete q=0 alternative. Partial charging already
@@ -173,6 +184,24 @@ class Solver:
                 pieces = charge_interval(label.resources, lower, upper, self.capacity, self.rho,
                                          overlap, context, full=self.policy == "full")
             except UnsupportedChargingInterval as exc:
+                if self.charging_fallback == "structural":
+                    # Under the checked route condition, ordinary arcs preserve
+                    # a station-break alternative for every energy in this
+                    # interval. No sampling or history rewriting is needed.
+                    slopes = [c.slope(lower, upper, self.rho) for c in label.resources]
+                    current, later_break = label, False
+                    while current.parent is not None and current.action[0] not in {"charge", "rest"}:
+                        later_break |= current.action[0] == "break"
+                        current = current.parent
+                    covered = (isinstance(exc, ChargingSlopeConflict) and context is None
+                               and slopes[TIME] == self.rho and slopes[DRIVE_R] == self.rho
+                               and slopes[ELAPSED_R] == self.rho
+                               and slopes[DRIVE_B] == slopes[ELAPSED_B] == 0
+                               and current.action and current.action[0] == "rest" and later_break)
+                    if not covered:
+                        raise
+                    self.discarded_charging_intervals += 1
+                    continue
                 # Preserve the reason even when the explicitly selected
                 # heuristic fallback allows this search to continue.
                 history, current = [], label
