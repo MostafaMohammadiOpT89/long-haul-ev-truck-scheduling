@@ -1,4 +1,4 @@
-"""Reproduce the counterexample in docs/direct_breakpoint_counterexample.md.
+"""Reproduce the counterexample in docs/counterexamples/direct_breakpoint_counterexample.md.
 
 From the repository root: python -m analysis.methodology.direct_breakpoint_counterexample
 """
@@ -7,7 +7,7 @@ from math import isclose
 from experiments.results import validate_result
 from policies.labeling.exact import solver as exact
 from policies.labeling.exact.schedule import reconstruct as exact_schedule
-from policies.labeling.functional import solver as functional
+from analysis.methodology import archived_selection
 from policies.labeling.functional.network import Node, Route
 from policies.labeling.functional.resources import ELAPSED_B, TIME
 from policies.labeling.functional.schedule import reconstruct as functional_schedule
@@ -28,7 +28,7 @@ def route(service_at_p):
     return Route(nodes, (1.00, 2.30, 3.60, 2.02, 1.03, 3.10, 0.02, 0.23, 4.10, 0.55))
 
 
-class OneExtraLevel(functional.Solver):
+class OneExtraLevel(archived_selection.Solver):
     """Change only the candidate set at B for the break immediately before service at X."""
 
     def charging_breakpoints(self, label, lower, upper, overlap, context):
@@ -63,9 +63,9 @@ def compare(service_at_p):
     # Only the duration of service at P changes between the two comparisons.
     shift = service_at_p - 2.35
     for cls, rule, name, expected_hours, rests in (
-            (functional.Solver, "breakpoints", "Direct breakpoints", 46.505 + shift, 2),
+            (archived_selection.Solver, "breakpoints", "Direct breakpoints", 46.505 + shift, 2),
             (OneExtraLevel, "breakpoints", "With 3 kWh at B", 36.95 + shift, 1),
-            (functional.Solver, "multistation", "Combined station breakpoints", 36.95 + shift, 1)):
+            (archived_selection.Solver, "multistation", "Combined station breakpoints", 36.95 + shift, 1)):
         solver = cls(instance, CAPACITY, POWER, CONSUMPTION, policy="partial",
                      rest_sync=True, charging_fallback=rule)
         label, completed, _ = solver.solve()

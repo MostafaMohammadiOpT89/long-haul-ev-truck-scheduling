@@ -1,73 +1,137 @@
-"""Exact piecewise-affine resources; equation numbers refer to the methodology PDF.
+"""Seven resources of a partial schedule, in hours and kWh.
 
-SOC is measured in kWh, time in hours. All functions have the common slope rho
-or zero. The analytical charging rule and the finite incoming-level rules below
-use the same scalar resource extensions.
+Label.time_to_next (timeToNext) is one number shared by the whole label.
+Label.lower and Label.upper bound the continuous SOC interval.
+Label.resources stores five functions of SOC in a fixed order.
 """
-from dataclasses import dataclass
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
 from math import inf
 
-EPS = 1e-8
-TIME, DRIVE_R, DRIVE_B, ELAPSED_R, ELAPSED_B = range(5)
-LIMITS = (168.0, 9.0, 4.5, 13.0, 6.0)
-BREAK, REST, SPEED = .75, 11.0, 60.0
+from main_parameter_settings import TIME_LIMITS as LIMITS
+
+EPS = 1e-8  # Numerical tolerance for resource comparisons.
+
+# These integers are tuple positions, never hours. A fixed order lets every
+# label share the same indices and avoids a dictionary per label. For example,
+# label.resources[DRIVE_B] is a clock function and LIMITS[DRIVE_B] its cap.
+# Both tuples use index 0 for total time and [1:] for the four driver clocks.
+# R denotes the last daily rest. B denotes the last break or daily rest.
+TIME = 0       # Total time since the start of the route
+DRIVE_R = 1    # Driving since the last daily rest
+DRIVE_B = 2    # Driving since the last break or daily rest
+ELAPSED_R = 3  # Time since the last daily rest, including breaks
+ELAPSED_B = 4  # Time since the last break or daily rest
 
 
 @dataclass(frozen=True, slots=True)
-class Curve:
-    """max(a, b + rho*S), equation (14). rho belongs to the solver."""
-    a: float
-    b: float = -inf
+class ResourceFunction:
+    """Hours at energy S are max(constant, intercept + rho * S).
+
+    rho is the time to charge one kWh. A clock can stay constant, grow
+    with charging time, or switch from constant to growing at a breakpoint.
+    An intercept of -infinity gives a constant. A constant of -infinity
+    gives a straight line across the entire interval.
+    """
+    constant: float
+    intercept: float = -inf
 
     def value(self, soc, rho):
-        return max(self.a, self.b + rho * soc)
+        return max(self.constant, self.intercept + rho * soc)
 
     def add(self, duration):
-        return Curve(self.a + duration, self.b + duration)
+        """Increase the clock by the same duration at every energy level."""
+        return ResourceFunction(self.constant + duration, self.intercept + duration)
 
     def shift(self, energy, rho):
-        """New SOC = old SOC - energy: evaluate this curve at S + energy."""
-        return Curve(self.a, self.b + rho * energy)
+        """After reserving energy, a new level S corresponds to the old S + energy."""
+        return ResourceFunction(self.constant, self.intercept + rho * energy)
 
-    def knot(self, rho):
-        return (self.a - self.b) / rho
+    def breakpoint(self, rho):
+        return (self.constant - self.intercept) / rho
 
     def slope(self, lower, upper, rho):
-        # Singleton selections are evaluated as scalars, as required on page 10.
-        return rho if upper - lower > EPS and (lower + upper) / 2 > self.knot(rho) else 0.0
+        """Slope on an interval already split at every breakpoint."""
+        return rho if upper - lower > EPS and upper > self.breakpoint(rho) else 0.0
 
 
-ZERO = Curve(0.0)
+ZERO = ResourceFunction(0.0)
 
 
-def knots(curves, lower, upper, rho):
-    return sorted({lower, upper, *(c.knot(rho) for c in curves
-                                  if lower < c.knot(rho) < upper)})
+@dataclass(slots=True, eq=False)
+class Label:
+    """One partial activity sequence, with continuous choices of battery energy.
+
+    Every energy between lower and upper indexes one consistent set of clock
+    values. At an intermediate position the clocks can still be provisional
+    until a break or rest has been placed. The parent chain records how to
+    recover the schedule for a chosen energy.
+    """
+
+    node: int  # Route index. At fit/dull this is the start of the current leg.
+    state: str  # "original" (route node), "fit" or "dull"
+    # timeToNext ranges from zero to the leg duration. All schedules in
+    # this label share one road position, so no sixth clock index is needed.
+    time_to_next: float
+    # A start reserves the next leg's energy. On arrival the bounds
+    # again describe physical battery energy.
+    lower: float  # Minimum energy in kWh, after any leg reservation.
+    upper: float  # Maximum energy in kWh, after any leg reservation.
+    resources: tuple[ResourceFunction, ...]  # Route time and four clocks in LIMITS order.
+    # Additional information for placing interruptions and tracing back.
+    suffix: ResourceFunction = ZERO  # Uninterrupted driving available for placing a stop.
+    sync_kind: str | None = None  # A break or rest that could overlap charging.
+    parent: Label | None = None
+    action: tuple = ()  # Activity and data for traceback.
+    dead: bool = False  # Dominated while waiting in the queue.
+
+    def extend(self, action, **changes):
+        """Create a successor without changing the predecessor used in traceback."""
+        return replace(self, parent=self, action=action, dead=False, **changes)
 
 
-def residual(resources):
-    """Equations (7), (20)-(22), including already violated resources."""
-    return Curve(max(0.0, *(c.a - limit for c, limit in zip(resources[1:], LIMITS[1:]))),
-                 max(c.b - limit for c, limit in zip(resources[1:], LIMITS[1:])))
+def interval_boundaries(resources, lower, upper, rho):
+    """Include both endpoints and all interior resource breakpoints."""
+    breakpoints = (resource.breakpoint(rho) for resource in resources)
+    return sorted({lower, upper, *(x for x in breakpoints if lower < x < upper)})
 
 
-def window(resources, lower, upper, rho, *, regulatory=True):
-    """Intersect with upper resource windows, equations (18)-(19)."""
-    for c, limit in zip(resources if regulatory else resources[:1], LIMITS):
-        if c.value(lower, rho) > limit + EPS:
+def residual_driving(resources):
+    """Driving after an interruption needed to reach the common position.
+
+    Each minute of driving moves all four driver clocks by one minute.
+    Their largest excess determines how far back the interruption belongs.
+    """
+    clocks = tuple(zip(resources[1:], LIMITS[1:]))
+    return ResourceFunction(
+        max(0.0, *(clock.constant - limit for clock, limit in clocks)),
+        max(clock.intercept - limit for clock, limit in clocks),
+    )
+
+
+def feasible_interval(resources, lower, upper, rho, *, regulatory=True):
+    """Restrict the energy interval to the upper limits on the time resources.
+
+    All functions are nondecreasing. If the lowest energy already violates
+    a limit, no energy survives. While driving, a modified break or rest
+    can still correct the driver clocks, so only the route horizon applies.
+    """
+    for clock, limit in zip(resources if regulatory else resources[:1], LIMITS):
+        if clock.value(lower, rho) > limit + EPS:
             return None
-        if c.b != -inf:
-            upper = min(upper, (limit - c.b) / rho)
+        if clock.intercept != -inf:
+            upper = min(upper, (limit - clock.intercept) / rho)
     return (lower, max(lower, upper)) if upper >= lower - EPS else None
 
 
 def restrict_leq(lower, upper, inequalities, rho):
-    """Exact interval intersection of piecewise-linear inequalities f(S)<=g(S).
+    """Find energy intervals satisfying all inequalities f(S) <= g(S).
 
-    Used for the physical residual-driving guard on page 7. Unlike checking
-    endpoints only, splitting at every knot also detects interior violations.
+    Between successive breakpoints every difference is linear. Clip the
+    interval at each crossing, then join adjacent feasible intervals.
     """
-    points = knots([c for pair in inequalities for c in pair], lower, upper, rho)
+    points = interval_boundaries([c for pair in inequalities for c in pair], lower, upper, rho)
     segments = list(zip(points, points[1:])) or [(lower, upper)]
     answer = []
     for left, right in segments:
@@ -76,7 +140,7 @@ def restrict_leq(lower, upper, inequalities, rho):
             d0 = f.value(left, rho) - g.value(left, rho)
             d1 = f.value(right, rho) - g.value(right, rho)
             if d0 > EPS and d1 > EPS:
-                lo, hi = 1.0, 0.0
+                lo, hi = 1.0, 0.0  # Empty intersection on this interval.
                 break
             if (d0 > EPS) != (d1 > EPS):
                 crossing = left + (right - left) * (-d0) / (d1 - d0)
@@ -91,135 +155,3 @@ def restrict_leq(lower, upper, inequalities, rho):
             else:
                 answer.append((lo, hi))
     return answer
-
-
-class UnsupportedChargingInterval(ValueError):
-    """The PDF's finite-selection proof does not cover this resource interval."""
-
-    def __init__(self, message, diagnostic=None):
-        super().__init__(message)
-        self.diagnostic = diagnostic or {}
-
-
-class ChargingSlopeConflict(UnsupportedChargingInterval):
-    """Driving and non-reset elapsed resources prefer different arrival energies."""
-
-
-@dataclass(frozen=True, slots=True)
-class ChargePiece:
-    lower: float
-    upper: float
-    resources: tuple
-    incoming_scale: float
-    incoming_offset: float
-    overlap: float
-    context: str | None
-
-    def incoming(self, outgoing):
-        return self.incoming_scale * outgoing + self.incoming_offset
-
-
-def charge_interval(resources, lower, upper, capacity, rho, overlap=0.0,
-                    context=None, full=False):
-    """Equations (38)-(44), with a separate full-battery singleton.
-
-    Call on one affine incoming interval and one synchronization regime. The
-    slope condition (36)/(49) is checked, never assumed after customer service.
-    """
-    slopes = [c.slope(lower, upper, rho) for c in resources]
-    reset = {ELAPSED_B, ELAPSED_R} if context == "rest" else ({ELAPSED_B} if context == "break" else set())
-    driving_slope = max(slopes[DRIVE_R], slopes[DRIVE_B])
-    if driving_slope and any(slopes[e] < driving_slope for e in (ELAPSED_R, ELAPSED_B) if e not in reset):
-        raise ChargingSlopeConflict(
-            f"Charging slope condition (36) fails on SOC [{lower:.9g}, {upper:.9g}]: "
-            f"slopes={slopes}, synchronization={context}. The supplied methodology "
-            "does not specify an exact finite extension for this case.",
-            dict(lower_soc_kwh=lower, upper_soc_kwh=upper, slopes=slopes,
-                 resource_order=["time", "drive_R", "drive_B", "elapsed_R", "elapsed_B"],
-                 synchronization=context))
-    # A non-singleton incoming time function must have slope rho (Prop. 1.6).
-    if upper - lower > EPS and abs(slopes[TIME] - rho) > EPS:
-        raise UnsupportedChargingInterval("Incoming time is not affine with slope rho")
-    candidates = []
-
-    def fixed(soc, lo, hi):
-        if lo > hi + EPS:
-            return
-        v = [c.value(soc, rho) for c in resources]
-        # At B, charging may fit strictly inside the synchronization window.
-        if hi - lo <= EPS:
-            extra = max(0.0, rho * (lo - soc) - overlap)
-            out = tuple(ZERO if r in reset else Curve(x + (extra if r in (TIME, ELAPSED_R, ELAPSED_B) else 0.0))
-                        for r, x in enumerate(v))
-        else:
-            out = tuple(ZERO if r in reset else
-                        (Curve(-inf, x - rho * soc - overlap) if r in (TIME, ELAPSED_R, ELAPSED_B) else Curve(x))
-                        for r, x in enumerate(v))
-        candidates.append(ChargePiece(lo, hi, out, 0.0, soc, overlap, context))
-
-    if not full:
-        if driving_slope:
-            fixed(lower, min(lower + overlap / rho, capacity), capacity)
-        else:
-            lo, hi = lower + overlap / rho, min(upper + overlap / rho, capacity)
-            if lo <= hi + EPS:
-                out = tuple(ZERO if r in reset else c.shift(-overlap / rho, rho)
-                            for r, c in enumerate(resources))
-                candidates.append(ChargePiece(lo, max(lo, hi), out, 1.0, -overlap / rho, overlap, context))
-            fixed(upper, upper + overlap / rho, capacity)
-    # Equation (39): B is NOT obtained by extrapolating the unsaturated interval.
-    selected = lower if driving_slope else max(lower, min(upper, capacity - overlap / rho))
-    fixed(selected, capacity, capacity)
-    return candidates
-
-
-def direct_charge_breakpoints(resources, lower, upper, capacity, rho, overlap, context,
-                              driving, service, target_energy):
-    """Incoming SOC boundaries for reaching a route node without another stop.
-
-    target_energy is the minimum requested departure energy (capacity under
-    full charging). The least extra charging time at x is
-    max(0, rho * (target_energy - x) - overlap). Free synchronized charging
-    can leave more energy aboard. Resources are affine on the incoming piece.
-    """
-    if target_energy > capacity + EPS:
-        return []
-    target_energy = min(target_energy, capacity)
-    elapsed = driving + service
-    inequalities = []
-    for index, (clock, limit) in enumerate(zip(resources, LIMITS)):
-        if index in (DRIVE_B, DRIVE_R):
-            inequalities.append((clock, Curve(limit - driving)))
-        elif ((index == ELAPSED_B and context in ("break", "rest"))
-              or (index == ELAPSED_R and context == "rest")):
-            if elapsed > limit + EPS:
-                return []
-        else:
-            slack = limit - elapsed
-            # Both branches of the maximum must respect the clock limit.
-            inequalities.append((clock, Curve(slack)))
-            inequalities.append((clock, Curve(-inf, slack + overlap - rho * target_energy)))
-
-    choices = []
-    switch = target_energy - overlap / rho
-    for left, right in restrict_leq(lower, upper, inequalities, rho):
-        # A clock intersection accepted within EPS may lie just above upper.
-        left, right = min(left, upper), min(right, upper)
-        choices.extend((left, right))
-        if left < switch < right:
-            choices.append(switch)
-    return choices
-
-
-def sample_charge_interval(resources, lower, upper, capacity, rho, overlap=0.0, context=None, full=False,
-                           *, extra_choices=()):
-    """Extend the endpoints, midpoint and any additional incoming breakpoints.
-
-    Each choice uses the scalar PDF REF and retains a continuous outgoing SOC
-    interval. It approximates the incoming frontier, not the physical resources.
-    """
-    pieces = []
-    for incoming in sorted({lower, (lower + upper) / 2, upper, *extra_choices}):
-        scalar = tuple(Curve(c.value(incoming, rho)) for c in resources)
-        pieces.extend(charge_interval(scalar, incoming, incoming, capacity, rho, overlap, context, full))
-    return pieces

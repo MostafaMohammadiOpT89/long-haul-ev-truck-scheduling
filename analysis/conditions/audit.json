@@ -1,11 +1,12 @@
 {
-  "source": "output\\runs\\results.csv",
-  "source_sha256": "848f32af538db89c01a56f96b9781c589ef9d6402c8e6692d732ab8056a96023",
-  "json_source_sha256": "fdf16cfa1571bce1fa6c750dbd13bce4060aba534d3aa8449c7f8cc642acccd8",
+  "source": "output\\runs\\fixed_from_origin\\details.jsonl",
+  "source_sha256": "aff204a92b5f0284fbf41a68a8a93ed9c8cc38daae52f67d6e167fdb203d9bcf",
+  "json_source_sha256": null,
   "membership_sha256": "ced2fb8502f35a1819c9128067a408631a70238ca661f3626d265ff028316247",
-  "rows": 989,
+  "rows": 946,
   "instances": 43,
-  "csv_json_agree": true,
+  "csv_json_agree": null,
+  "station_placement": "fixed_from_origin",
   "base_settings": {
     "battery_kwh": 500.0,
     "charging_power_kw": 350.0,
@@ -35,19 +36,6 @@
       "consumption_kwh_per_km": 1.49,
       "rest_charge_sync": true,
       "t_sync_hours": NaN,
-      "records": 43,
-      "instances": 43,
-      "feasible_reported": 43
-    },
-    {
-      "paper_cohort": "base_case",
-      "policy_label": "heuristic_full",
-      "battery_kwh": 500.0,
-      "charging_power_kw": 350.0,
-      "station_spacing_km": 60.0,
-      "consumption_kwh_per_km": 1.49,
-      "rest_charge_sync": true,
-      "t_sync_hours": 1.0,
       "records": 43,
       "instances": 43,
       "feasible_reported": 43
@@ -324,9 +312,6 @@
     2.0
   ],
   "heuristic_horizons_by_policy": {
-    "full": [
-      1.0
-    ],
     "overlap": [
       0.0,
       0.25,
@@ -339,19 +324,16 @@
     ]
   },
   "overnight_disabled_records": 43,
-  "detail_records": 989,
-  "details_source": "output\\runs\\details.jsonl",
-  "details_sha256": "7ada81658ddee078a08d0636589159fc91a834fa27f39974ba520576b55fbaec",
-  "validated_electric_schedules": 946,
+  "detail_records": 946,
+  "details_source": "output\\runs\\fixed_from_origin\\details.jsonl",
+  "details_sha256": "aff204a92b5f0284fbf41a68a8a93ed9c8cc38daae52f67d6e167fdb203d9bcf",
+  "validated_electric_schedules": 903,
   "solver_algorithms": {
     "diesel_lb": [
-      "partial_labeling"
+      "functional_labeling"
     ],
     "full": [
-      "full_from_partial_labeling"
-    ],
-    "heuristic_full": [
-      "driver_heuristic"
+      "functional_labeling_exact"
     ],
     "heuristic_overlap": [
       "driver_heuristic"
@@ -378,38 +360,25 @@
       "driver_heuristic"
     ],
     "partial": [
-      "partial_labeling"
+      "functional_labeling_structural"
     ],
     "partial_rest_sync_off": [
-      "partial_labeling"
+      "functional_labeling_exact",
+      "polyhedral_exact_labeling"
     ]
   },
   "job_status_counts": {
-    "ok": 989
+    "ok": 946
   },
   "timeouts_reported": 0,
-  "timeout_status_missing": 387,
+  "timeout_status_missing": 0,
   "pending": [],
-  "optional_backup_data": [
-    "full heuristic: complete cohorts at horizons [0.0, 0.25, 0.5, 0.75, 1.25, 1.5, 2.0] hours"
-  ],
   "limitations": [
-    "No saved search-completion certificate or input/code hashes.",
-    "Full charging uses full_from_partial_labeling in this export.",
     "Station-spacing scenarios need not use nested station locations.",
     "Only one-at-a-time settings; no battery-power interaction grid."
   ],
-  "code_sha256": {
-    "analysis\\conditions\\run.py": "34e9372b32feb091d1fdcf7595e11aac3984ec1ee0c5f5ea5663e6cfd791973c",
-    "analysis\\conditions\\data.py": "eb55d0c78afb3cfbcc8caf9af354b0fcecee96a47d65c614953dc2d62e8cafcb",
-    "analysis\\conditions\\plot_helpers.py": "54c379ff2b146f85ab91adec1e11a94a4665c05a5ec3bbcdf5def86e11ed3241",
-    "analysis\\conditions\\operations.py": "648ce271ae8fd6bd40b67d7e268e0140b0f11fee1e7920e3d85d0b4b2f609ec2",
-    "analysis\\conditions\\overnight.py": "d5ca1d8d8558dd3f7dab3fa59cbedcd1b49e4ae7e47c4eab44539d8e35092272",
-    "analysis\\common\\schedules.py": "3459163142276efd3a68353628c71c36b375fcab29956bccace55e34ef87cc4c",
-    "analysis\\common\\paper_results.py": "f4a71e4fdf2c2d37b217d58d8ae3c24798f09baa5f947878ea0e39b9c27e5c90"
-  },
-  "base_n": 43,
-  "cohorts": {
+  "base_pairs": 43,
+  "sensitivity_cohorts": {
     "battery_kwh": {
       "n": 43,
       "instance_ids": [
@@ -651,22 +620,6 @@
   },
   "sensitivity_y_limits": [
     0,
-    8
-  ],
-  "statistics": "Equal-weight class means and empirical IQR; not confidence intervals.",
-  "generated_figures": [
-    "time_penalty",
-    "extra_time",
-    "battery",
-    "power",
-    "spacing",
-    "consumption",
-    "penalty_parts",
-    "charge_split",
-    "rest_overlap",
-    "early_charge",
-    "extra_breaks",
-    "operations",
-    "overnight_charging"
+    6
   ]
 }

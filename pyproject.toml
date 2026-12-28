@@ -21,5 +21,8 @@ namespaces = false
 include = ["common*", "policies*", "experiments*", "analysis*", "instances*"]
 exclude = ["output*", "tests*"]
 
+[tool.setuptools.package-data]
+"analysis.methodology" = ["arrival_examples.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

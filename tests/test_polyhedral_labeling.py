@@ -175,10 +175,10 @@ def test_agrees_with_independent_exhaustive_whole_route_lp(driving, capacity, po
 def test_exact_charging_retains_interior_choices_in_recorded_pdf_gap(monkeypatch):
     import json
     from pathlib import Path
-    from policies.labeling.functional.resources import Curve
+    from policies.labeling.functional.resources import ResourceFunction
     data = json.loads((Path(__file__).parent / "fixtures/functional_charging_gap.json").read_text())
     rho = data["rho_hours_per_kwh"]
-    curves = [Curve(c["constant"] if c["constant"] is not None else -np.inf,
+    curves = [ResourceFunction(c["constant"] if c["constant"] is not None else -np.inf,
                     c["affine_intercept"] if c["affine_intercept"] is not None else -np.inf)
               for c in data["incoming_resources"]]
     lo, hi = data["lower_soc_kwh"], data["upper_soc_kwh"]
@@ -206,11 +206,11 @@ def test_time_limit_returns_a_bound_without_claiming_completion():
     assert 6 <= bound <= 6.75
 
 
-def test_exact_plan_has_its_own_identity_without_sample_configuration():
+def test_exact_plan_has_its_own_identity():
     from experiments.schema import make_job, validate_job
     exact = make_job("short_cl1_cu2", labeling_algorithm="exact")
-    sampled = make_job("short_cl1_cu2", labeling_algorithm="functional")
-    assert exact["run_id"] != sampled["run_id"]
+    functional = make_job("short_cl1_cu2", labeling_algorithm="functional")
+    assert exact["run_id"] != functional["run_id"]
     assert "charging_fallback" not in exact["configuration"]
     assert validate_job(exact) == exact
 

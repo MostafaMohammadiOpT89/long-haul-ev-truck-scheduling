@@ -128,7 +128,7 @@ From a fit state, the driver can drive until a break or daily rest is required o
 
 The arc set $\widetilde{\mathcal A}$ connects the route and intermediate nodes. Each arc represents a driver or vehicle activity and has a \emph{resource extension function} (REF) that updates the resources of the label. Figure~\ref{fig:subnetwork_cs_partial} shows how to read these arcs on two consecutive legs, $(n,s)$ and $(s,m)$, with a charging station $s$ between customers $n$ and $m$.
 
-A \emph{start arc} initializes a leg by setting the driving time remaining and reserving the energy needed to reach its endpoint. From a customer it can lead to either intermediate state, allowing a break before departure. A \emph{driving arc} advances the truck along the leg and leads from fit to dull. A \emph{break arc} and a \emph{daily-rest arc} each lead back to fit. They record the duration of the interruption and reset the corresponding accumulated driving and elapsed times. A \emph{visit arc} completes the leg and adds any service required at the node reached.
+A \emph{start arc} initializes a leg by setting the driving time remaining and reserving the energy needed to reach its endpoint. Every leg starts in the fit state. A \emph{driving arc} leads from fit to dull. Immediately after customer service, the driver may traverse this arc with zero driving time to take a break or daily rest before departure. A \emph{break arc} and a \emph{daily-rest arc} each lead back to fit. They record the duration of the interruption and reset the corresponding accumulated driving and elapsed times. A \emph{visit arc} completes the leg and adds any service required at the node reached.
 
 At $s$, a \emph{charging arc} represents the choice of how much energy to charge before starting the next leg. Charging zero energy represents passing the station. The outgoing arc in Figure~\ref{fig:subnetwork_cs_partial} applies $f^{\rm charge}$ followed by $f^{\rm start}_{sm}$ and leads to the fit state on $(s,m)$. To represent charging during an interruption at $s$, we place the interruption at the end of $(n,s)$, immediately before the visit to $s$. The charging REF then accounts for the overlap.
 
@@ -153,7 +153,6 @@ At $s$, a \emph{charging arc} represents the choice of how much energy to charge
 \node[main] (m) at (16,0) {$m$};
 
 \path (n) edge node[left] {$f^{\text{start}}_{ns}$} (fitL);
-\path (n) edge node[left] {$f^{\text{start}}_{ns}$} (dullL);
 
 \path[bend right=28] (fitL) edge node[left] {$f^{\text{drive}}$} (dullL);
 \path (dullL) edge node[right, yshift=5pt] {\scriptsize $f^{\text{break}}$} (fitL);
@@ -291,7 +290,9 @@ In \eqref{eq:delta1}, $\delta(\mathbf T)$ was defined as the maximum uninterrupt
  \end{aligned}
  \label{eq:delta_functional}
 \end{equation}
-$\Delta$ is set anew for each label and is fixed across its battery interval. Every schedule is advanced by $\Delta$ driving hours. For a feasible incoming schedule, the remaining $\Delta-\delta(S)$ hours must come after an interruption. We call this amount the \emph{residual driving}, denoted by $\omega(S)$. At the common position, let $\widetilde T^r(S)=T_k^r(S)+\Delta$ for $r\in\RH\cup\{\mathrm{time}\}$. The residual driving equals the largest excess over the regulatory limits:
+Immediately after a start extension at the origin or a customer, we also allow a zero-duration drive when $\Delta>0$. This extension changes only the state from fit to dull. It leaves the remaining driving time, battery energy and driver resources unchanged.
+
+For the maximum driving extension, $\Delta$ is set anew for each label and is fixed across its battery interval. Every schedule is advanced by $\Delta$ driving hours. For a feasible incoming schedule, the remaining $\Delta-\delta(S)$ hours must come after an interruption. We call this amount the \emph{residual driving}, denoted by $\omega(S)$. At the common position, let $\widetilde T^r(S)=T_k^r(S)+\Delta$ for $r\in\RH\cup\{\mathrm{time}\}$. The residual driving equals the largest excess over the regulatory limits:
 \begin{equation}
  \omega(S)=\max\{0,\max_{r\in\RH}(\widetilde T^r(S)-t_r)\}.
  \label{eq:omega}
@@ -327,7 +328,7 @@ $\eeb$ & $\omega(S)$ & $\omega(S)$\\\bottomrule
 \endgroup
 Moreover, the following proposition shows that the common-position update gives the same resource values as placing the interruption at its actual location.
 \begin{proposition}[Common driving increment and residual driving]\label{prop:virtual_driving}
-For a label whose represented schedules are feasible, $\Delta\ge\delta(S)$ and $\omega(S)=\Delta-\delta(S)$ for every $S\in\Sset_k$. For either interruption $a\in\{\mathrm{break},\mathrm{rest}\}$, the modified interruption extension at the common position gives the same resource values as driving $\delta(S)$, taking $a$, and driving $\omega(S)$.
+For the maximum driving extension of a label whose schedules are feasible, $\Delta\ge\delta(S)$ and $\omega(S)=\Delta-\delta(S)$ for every $S\in\Sset_k$. For either interruption $a\in\{\mathrm{break},\mathrm{rest}\}$, the modified interruption extension at the common position gives the same resource values as driving $\delta(S)$, taking $a$, and driving $\omega(S)$.
 \end{proposition}
 
 
@@ -522,13 +523,16 @@ The search maintains a set of labels awaiting extension and selects the one with
       \State Apply the next leg's start REF.
     \EndFor
   \ElsIf{the current node is the origin or a customer}
-    \State Generate the admissible start extensions.
+    \State Apply the start REF to enter the fit state.
   \Else
     \If{the leg is complete}
       \State Generate the visit extension.
     \EndIf
     \If{the current node is fit}
-      \State Generate the common driving extension, including a zero drive when $\Delta=0$.
+      \State Generate the driving extension of duration $\Delta$.
+      \If{$\Delta>0$ and the label has just started a leg at the origin or a customer}
+        \State Also generate a zero-duration drive to the dull state.
+      \EndIf
     \Else
       \State Generate both modified interruption extensions: break and daily rest.
     \EndIf
@@ -547,13 +551,13 @@ For the model in Section~\ref{sec:ev-physical}, with partial charging and daily-
 
 For the station placement used in our experiments, a sufficient parameter check is
 \begin{equation}
- \frac{2d_{\rm CS}}{v}\le t_{\ddb},\qquad
- \frac{2d_{\rm CS}}{v}+s_{\max}\le t_{\eeb},
+ \frac{d_{\rm CS}}{v}\le t_{\ddb},\qquad
+ \frac{d_{\rm CS}}{v}+V_{\max}\le t_{\eeb},
  \label{eq:station-gap-parameters}
 \end{equation}
-where $d_{\rm CS}$ is station spacing and $s_{\max}$ is the largest customer service time. In the partial-charging experiments with daily-rest charging enabled, $d_{\rm CS}\le100$~km, $v=60$~km/h and $s_{\max}=0.4938$~h. The two left-hand sides are at most $3.3334<4.5$ and $3.8272<6$~h, respectively. Thus the route data satisfy \eqref{eq:station-gap} with the resource limits stated in Section~\ref{sec:ev-physical}.
+where $d_{\rm CS}$ is the distance between consecutive stations and $V_{\max}$ is the largest total customer service time between consecutive stations on the route. For example, at $v=60$~km/h and $d_{\rm CS}=100$~km, driving between stations takes 1~h~40~min. This satisfies the driving limit of 4.5~h and leaves 4~h~20~min for customer service under the elapsed-time limit of 6~h.
 
-Consequently, Theorem~\ref{thm:functional-exact} establishes that Algorithm~\ref{alg:functional-labeling} is exact for all partial-charging instances with daily-rest charging enabled considered in this study, including the corresponding sensitivity experiments. It solves every feasible such instance to optimality and correctly identifies infeasibility otherwise. Appendix~\ref{app:functional-proofs} gives the proofs of the theorem and the parameter check.
+To apply Theorem~\ref{thm:functional-exact} to a partial-charging instance with daily-rest charging enabled, we check \eqref{eq:station-gap} for each pair of consecutive stations. Appendix~\ref{app:functional-proofs} gives the proofs of the theorem and the parameter check.
 
 \clearpage
 \appendix
@@ -627,7 +631,7 @@ The first inequality follows from $c_A^r\ge\sigma_A$ in \eqref{eq:appendix-prefi
 \end{proof}
 
 \paragraph{Sufficient parameter check.}
-The experiment generator places at least one station on each customer leg: at its midpoint when there is only one, and at intervals of $d_{\rm CS}/v$ driving hours otherwise. The first and last stations are therefore within $d_{\rm CS}/v$ hours of the adjacent customers. Consecutive stations on the route enclose at most $2d_{\rm CS}/v$ driving hours and one customer service. Thus $D_g\le2d_{\rm CS}/v$ and $V_g\le s_{\max}$, so \eqref{eq:station-gap-parameters} implies \eqref{eq:station-gap}.
+Consecutive stations are exactly $d_{\rm CS}$~km apart, so $D_g=d_{\rm CS}/v$. A section may contain several customer visits. We sum their service times to obtain $V_g$. When a customer coincides with a station, charging precedes service, so that service belongs to the section starting at the station. Since $V_g\le V_{\max}$, \eqref{eq:station-gap-parameters} implies \eqref{eq:station-gap}.
 
 \begin{proposition}[Preservation of a common breakpoint]\label{prop:breakpoint_preservation}
 Suppose all four regulatory resources have the form $c_r+\rho\max\{0,S-S^{\mathrm{bp}}\}$ with the same interior breakpoint $S^{\mathrm{bp}}$. If a driver limit determines the common increment, an immediately following modified break or rest preserves this breakpoint, provided it remains inside the surviving energy interval.

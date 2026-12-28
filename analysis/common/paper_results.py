@@ -1,4 +1,4 @@
-"""Validated inputs for the November 2026 paper export (no historical fallback)."""
+"""Validate the current paper data and match each policy to its reference."""
 import hashlib
 import json
 import os
@@ -9,9 +9,10 @@ import numpy as np
 import pandas as pd
 
 from common.paths import ROOT
+from common.route import STATION_PLACEMENT
 from main_parameter_settings import BASE_SCENARIO, SENSITIVITY_VALUES, SYNCHRONIZATION_HORIZONS_HOURS
 
-RESULTS = Path(os.environ.get("EV_TRUCK_RESULTS", str(ROOT / "output/runs"))).resolve()
+RESULTS = Path(os.environ.get("EV_TRUCK_RESULTS", str(ROOT / "output/runs/fixed_from_origin"))).resolve()
 SOURCE = RESULTS / "results.csv"
 JSON_SOURCE = SOURCE.with_suffix(".json")
 MEMBERS = ROOT / "instances/PAPER_INSTANCE_SET_43.txt"
@@ -24,7 +25,6 @@ POLICIES = {
     "diesel_lb": ("partial_labeling", "partial", "diesel_proxy"),
     "partial": ("partial_labeling", "partial", "electric"),
     "full": ("full_labeling", "full", "electric"),
-    "heuristic_full": ("driver_heuristic", "full", "electric"),
     "heuristic_overlap": ("driver_heuristic", "overlap", "electric"),
 }
 
@@ -97,9 +97,9 @@ def policy_spec(label):
         return POLICIES[label]
     if label == "partial_rest_sync_off":
         return POLICIES["partial"]
-    match = re.fullmatch(r"heuristic_(full|overlap)_tsync_(\d+)min", label)
+    match = re.fullmatch(r"heuristic_overlap_tsync_(\d+)min", label)
     require(match is not None, f"Unknown policy label: {label}")
-    return POLICIES["heuristic_" + match[1]]
+    return POLICIES["heuristic_overlap"]
 
 
 CONFIGURATION_KEY = ["instance_id", "policy", "charging_policy", "vehicle_type", "solver_algorithm",
@@ -112,11 +112,13 @@ def normalize_summary(raw, allow_duplicate_configurations=False):
     members = set(MEMBERS.read_text().splitlines())
     require(len(members) == 43, "Expected 43 paper instances")
     require(set(raw.instance_id) == members, "Export differs from the paper instance set")
+    require("job_station_placement" in raw and raw.job_station_placement.eq(STATION_PLACEMENT).all(),
+            "Regenerate inputs with fixed station spacing from the origin")
     specs = raw.policy_label.map(policy_spec)
     for label, group in raw.groupby("policy_label"):
-        match = re.fullmatch(r"heuristic_(full|overlap)_tsync_(\d+)min", label)
+        match = re.fullmatch(r"heuristic_overlap_tsync_(\d+)min", label)
         if match:
-            require(np.allclose(group.t_sync_hours * 60, int(match[2])), "Horizon label disagrees with settings")
+            require(np.allclose(group.t_sync_hours * 60, int(match[1])), "Horizon label disagrees with settings")
         if label == "partial_rest_sync_off":
             require(group.rest_charge_sync.eq(False).all(), "Disabled-rest label has charging enabled")
     require(raw.job_status.eq("ok").all(), "Some jobs did not finish with status ok")
@@ -171,16 +173,12 @@ def input_audit(frame):
     off = base[base.policy.eq("partial_labeling") & base.rest_charge_sync.eq(False)]
     if set(off.instance_id) != set(MEMBERS.read_text().splitlines()):
         pending.append("Matched base-case runs with rest_charge_sync=false")
-    horizons = {}
-    optional_backup_data = []
-    expected_hours = SYNCHRONIZATION_HORIZONS_HOURS
-    for policy in ["full", "overlap"]:
-        driver = base[base.policy.eq("driver_heuristic") & base.charging_policy.eq(policy) & base.rest_charge_sync.eq(True)]
-        horizons[policy] = sorted(driver.t_sync_hours.dropna().unique().tolist())
-        missing = [h for h in expected_hours if driver[driver.t_sync_hours.eq(h)].instance_id.nunique() != 43]
-        if missing:
-            target = pending if policy == "overlap" else optional_backup_data
-            target.append(f"{policy} heuristic: complete cohorts at horizons {missing} hours")
+    driver = base[base.policy.eq("driver_heuristic") & base.charging_policy.eq("overlap")]
+    horizons = {"overlap": sorted(driver.t_sync_hours.dropna().unique().tolist())}
+    missing = [h for h in SYNCHRONIZATION_HORIZONS_HOURS
+               if driver[driver.t_sync_hours.eq(h)].instance_id.nunique() != len(MEMBERS.read_text().splitlines())]
+    if missing:
+        pending.append(f"Overlap heuristic missing matched routes at {missing} hours")
     groups = ["paper_cohort", "policy_label", *PARAMETERS, "rest_charge_sync", "t_sync_hours"]
     coverage = frame.groupby(groups, dropna=False).agg(
         records=("instance_id", "size"), instances=("instance_id", "nunique"),
@@ -189,6 +187,7 @@ def input_audit(frame):
     return dict(source=display_path(source), source_sha256=sha(source),
                 json_source_sha256=sha(JSON_SOURCE) if JSON_SOURCE.exists() else None, membership_sha256=sha(MEMBERS),
                 rows=len(frame), instances=frame.instance_id.nunique(), csv_json_agree=True if SOURCE.exists() else None,
+                station_placement=STATION_PLACEMENT,
                 base_settings=dict(zip(PARAMETERS, BASE)), configurations=coverage.to_dict("records"),
                 heuristic_horizons_hours=sorted(frame.loc[frame.policy.eq("driver_heuristic"), "t_sync_hours"].dropna().unique().tolist()),
                 heuristic_horizons_by_policy=horizons,
@@ -202,8 +201,6 @@ def input_audit(frame):
                 timeouts_reported=int(frame.timed_out.eq(True).sum()),
                 timeout_status_missing=int(frame.timed_out.isna().sum()),
                 pending=pending,
-                optional_backup_data=optional_backup_data,
-                limitations=(["No saved search-completion certificate or input/code hashes."]
-                             if RESULTS == (ROOT / "output/runs").resolve() else []) + [
+                limitations=[
                              "Station-spacing scenarios need not use nested station locations.",
                              "Only one-at-a-time settings; no battery-power interaction grid."])

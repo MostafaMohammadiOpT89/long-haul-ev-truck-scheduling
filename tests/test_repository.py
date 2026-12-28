@@ -1,7 +1,6 @@
 """Integrity and orchestration checks for the reorganized repository."""
 import csv
 import hashlib
-import importlib
 import json
 from pathlib import Path
 import tempfile
@@ -34,21 +33,21 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual((destination / name / (name + "_DistanceMatrix.csv")).read_bytes(),
                                 (BENCHMARK / name / (name + "_DistanceMatrix.csv")).read_bytes())
 
-    def test_full_solver_derives_from_partial(self):
-        full = importlib.import_module("policies.labeling.full_recharge.single_scenario_runner")
-        partial = importlib.import_module("policies.labeling.partial_recharge.single_scenario_runner")
-        self.assertIs(full.shared_run, partial.run_labeling_one)
+    def test_full_and_partial_share_functional_labeling(self):
+        jobs = build_jobs(["short_cl1_cu2"], families=["charging_policy"])
+        self.assertEqual([(j["configuration"]["method"], j["configuration"]["labeling_algorithm"])
+                          for j in jobs], [("partial", "functional"), ("full", "functional")])
 
     def test_paper_plan_has_unique_valid_jobs(self):
         jobs = build_jobs()
-        self.assertEqual(len(jobs), 989)
-        self.assertEqual(len({j['run_id'] for j in jobs}), 989)
+        self.assertEqual(len(jobs), 946)
+        self.assertEqual(len({j['run_id'] for j in jobs}), 946)
         for job in jobs:
             validate_job(job)
 
     def test_manuscript_contains_supporting_documents(self):
         manuscript = ROOT / "manuscript"
-        self.assertEqual({path.name for path in manuscript.iterdir()}, {"supporting"})
+        self.assertEqual({path.name for path in manuscript.iterdir()}, {"supporting", "functional-results"})
         papers = list((manuscript / "supporting").rglob("*.pdf"))
         self.assertTrue(papers)
         for paper in papers:

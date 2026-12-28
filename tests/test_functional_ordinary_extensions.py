@@ -4,27 +4,28 @@ from types import SimpleNamespace
 
 import pytest
 
-from analysis.methodology.functional_exactness_audit import exact_route_data, station_gaps
+from analysis.methodology.functional_exactness_audit import station_gaps
 from analysis.methodology.ordinary_extension_coverage import (
     ObservedSolver, check_coverage, last_rest,
 )
-from common.paths import BENCHMARK
+from analysis.methodology.arrival_examples import recorded_nodes, recorded_route
 from experiments.results import validate_labeling_clocks
-from policies.labeling.functional.network import Route, load_route
-from policies.labeling.functional.resources import BREAK, ZERO
+from policies.labeling.functional.network import Route
+from main_parameter_settings import MIN_BREAK_HOURS
+from policies.labeling.functional.resources import ZERO
 from policies.labeling.functional.schedule import reconstruct
 
 
 @pytest.fixture(scope="module")
 def conflicting_interval():
     name = "short_cl3_cu5_Balanced"
-    path = BENCHMARK / name / (name + ".txt")
-    nodes, _ = exact_route_data(path, 60)
-    solver = ObservedSolver(load_route(path, 60), 500, 350, 1.49,
-                            charging_fallback="stop", gaps=station_gaps(nodes))
+    route = recorded_route(name)
+    nodes = recorded_nodes(route)
+    solver = ObservedSolver(route, 500, 350, 1.49,
+                            gaps=station_gaps(nodes))
     best, complete, _ = solver.solve(15)
     assert complete and best is not None and solver.incoming_conflicts
-    assert not solver.exchanges and solver.fallback_count == 0
+    assert not solver.exchanges
     return solver, solver.incoming_conflicts[0]
 
 
@@ -54,14 +55,14 @@ def add_optional_breaks(source, count):
         resources = list(label.resources)
         if after_rest:
             for r in (0, 3):
-                resources[r] = resources[r].add(count * BREAK)
+                resources[r] = resources[r].add(count * MIN_BREAK_HOURS)
         parent = replace(label, parent=parent, resources=tuple(resources), dead=False)
         if label is target:
             after_rest = True
             for _ in range(count):
                 t, dr, _, er, _ = parent.resources
                 parent = replace(parent, parent=parent, action=("break", ZERO),
-                                 resources=(t.add(BREAK), dr, ZERO, er.add(BREAK), ZERO),
+                                 resources=(t.add(MIN_BREAK_HOURS), dr, ZERO, er.add(MIN_BREAK_HOURS), ZERO),
                                  suffix=ZERO, sync_kind="break")
     return parent
 

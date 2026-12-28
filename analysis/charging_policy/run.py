@@ -109,7 +109,7 @@ def main():
         for c in [*CLASSES, "all"]
         for g in [pairs if c == "all" else pairs[pairs.route_class.eq(c)]]])
     summary.to_csv(table_dir / "summary.csv", index=False)
-    lines = [r"\begin{table}[htbp]\centering", r"\caption{Route-time savings from partial rather than full charging at the base settings. Percentages use full-charging duration as denominator.}",
+    lines = [r"\begin{table}[htbp]\centering", r"\caption{Route-time savings from partial charging relative to full charging at the base settings. Percentages use full-charging duration as denominator.}",
              r"\label{tab:charging_policy}", r"\begin{tabular}{lrrrr}\toprule",
              r"Route class & $n$ & Mean saving (min) & Mean saving (\%) & P90 (\%) \\", r"\midrule"]
     for r in summary.itertuples():

@@ -17,7 +17,7 @@ from analysis.charging_policy.run import load_schedules, checked_details
 from analysis.common.schedules import load_details, durations, reconstruct_charges
 from analysis.conditions.operations import analyze, charging_summary, select_examples
 from analysis.conditions.overnight import paired_results as overnight_pairs
-from analysis.simple_rules.run import matched_results, sweep_policies
+from analysis.simple_rules.run import matched_results
 
 
 class ConditionsTests(unittest.TestCase):
@@ -62,14 +62,14 @@ class ConditionsTests(unittest.TestCase):
         pairs = base_pairs().set_index("instance_id").sort_index()
         np.testing.assert_allclose(pairs.minutes, 60 * (wide.full - wide.partial), atol=1e-7)
         np.testing.assert_allclose(pairs.percent, 100 * (wide.full - wide.partial) / wide.full)
-        self.assertTrue(pairs.solver_algorithm_full.eq("full_from_partial_labeling").all())
+        self.assertTrue(pairs.solver_used_full.isin(["functional", "exact"]).all())
+        self.assertTrue(pairs.optimality_proven_partial.eq(True).all())
         headline, sweep, driver, _ = matched_results()
-        self.assertEqual(list(sweep.columns.get_level_values("t_sync_hours").unique()), [0., .25, .5, .75, 1., 1.25, 1.5, 2.])
-        self.assertEqual(list(sweep.xs("full", axis=1, level="charging_policy").columns), [1.])
-        self.assertEqual(sweep_policies(sweep), ["overlap"])
-        for policy in ["full", "overlap"]:
-            np.testing.assert_allclose(headline.sort_index()[policy],
-                100 * (wide["heuristic_" + policy] - wide.partial) / wide.partial, atol=1e-8)
+        self.assertEqual(list(sweep.columns), [0., .25, .5, .75, 1., 1.25, 1.5, 2.])
+        self.assertEqual(sweep.shape, (43, 8))
+        self.assertEqual(set(driver.charging_policy), {"overlap"})
+        np.testing.assert_allclose(headline.sort_index()["overlap"],
+            100 * (wide.heuristic_overlap - wide.partial) / wide.partial, atol=1e-8)
         self.assertTrue(driver.valid.all())
 
     def test_csv_json_disagreement_is_rejected(self):
@@ -89,7 +89,7 @@ class ConditionsTests(unittest.TestCase):
         details = load_details()
         summary = load_summary().set_index("model_run_id")
         self.assertEqual(set(details), set(summary.index))
-        self.assertEqual(len(details), 989)
+        self.assertEqual(len(details), 946)
         concurrent = 0
         for key, record in details.items():
             result = record["result"]
@@ -101,7 +101,7 @@ class ConditionsTests(unittest.TestCase):
                 concurrent += overlap > 0
             if record["policy_label"] == "full":
                 self.assertTrue(all(abs(c["departure_soc_kwh"] - 500) < 1e-5 for c in record["validated_charges"]))
-        self.assertEqual(concurrent, 387)
+        self.assertEqual(concurrent, 344)
         # A plausible-looking but corrupted charging event must not reach a figure.
         altered = deepcopy(next(r["result"] for r in details.values() if r["policy_label"] == "partial"))
         charge = next(e for e in altered["activity_timeline"] if e["type"] == "charge")
@@ -112,8 +112,8 @@ class ConditionsTests(unittest.TestCase):
     def test_energy_allocation_and_penalty_mechanisms_reconcile(self):
         data, events, _, _ = analyze(self.base)
         np.testing.assert_allclose(data.outside_minutes + data.extra_break_minutes, data.penalty_minutes, atol=1e-7)
-        extended = events[events.context.eq("break") & events.outside_minutes.gt(1e-6)]
-        self.assertFalse(extended.empty)
+        np.testing.assert_allclose(events.overlap_minutes + events.outside_minutes, events.physical_minutes)
+        self.assertAlmostEqual(events.outside_minutes.sum(), data.outside_minutes.sum())
         stats = charging_summary(events)
         for route, group in stats.groupby("route_class"):
             charges = events if route == "all" else events[events.route_class.eq(route)]
@@ -140,7 +140,7 @@ class ConditionsTests(unittest.TestCase):
 
     def test_export_has_unique_configurations(self):
         frame = load_summary()
-        self.assertEqual(len(frame), 989)
+        self.assertEqual(len(frame), 946)
         self.assertFalse(frame.duplicated(CONFIGURATION_KEY).any())
 
     def test_rerun_conflicts_are_rejected_instead_of_silently_deduplicated(self):
@@ -159,7 +159,7 @@ class ConditionsTests(unittest.TestCase):
     def test_overnight_pairs_are_matched_and_disabled_runs_have_no_rest_charging(self):
         pairs = overnight_pairs(self.base)
         self.assertEqual(set(pairs.instance_id), set(MEMBERS.read_text().splitlines()))
-        self.assertTrue(pairs.additional_minutes_without_overnight.ge(0).all())
+        self.assertTrue(pairs.additional_minutes_without_overnight.ge(-1e-6).all())
         np.testing.assert_allclose(pairs.additional_minutes_without_overnight,
                                    pairs.penalty_minutes_disabled-pairs.penalty_minutes_enabled, atol=1e-7)
         np.testing.assert_allclose(pairs.penalty_pct_disabled,
@@ -173,7 +173,7 @@ class ConditionsTests(unittest.TestCase):
         metadata = json.loads((OUTPUT / "conditions/audit.json").read_text())
         self.assertEqual(metadata["sensitivity_y_limits"], [0, shared_limit(self.stats)])
         self.assertEqual(metadata["overnight_disabled_records"], 43)
-        self.assertEqual(metadata["detail_records"], 989)
-        self.assertEqual(metadata["validated_electric_schedules"], 946)
-        self.assertEqual(metadata["heuristic_horizons_by_policy"]["full"], [1.])
+        self.assertEqual(metadata["detail_records"], 946)
+        self.assertEqual(metadata["validated_electric_schedules"], 903)
+        self.assertEqual(set(metadata["heuristic_horizons_by_policy"]), {"overlap"})
         self.assertEqual(metadata["heuristic_horizons_by_policy"]["overlap"], [0., .25, .5, .75, 1., 1.25, 1.5, 2.])

@@ -17,8 +17,9 @@ from experiments.results import merge, write_pair, validate_labeling_clocks
 from experiments.execution import execute_one, run_jobs
 from experiments.analyse import as_analysis_record, prepare
 from validate_results import archive_configuration, key
-from policies.labeling.partial_recharge import network
-from policies.labeling.partial_recharge.label import Label
+from policies.labeling.functional.network import Node, Route
+from policies.labeling.functional.resources import ResourceFunction
+from policies.labeling.functional.labeling_algorithm import Label, LabelingAlgorithm
 
 
 class WorkflowTests(unittest.TestCase):
@@ -40,7 +41,7 @@ class WorkflowTests(unittest.TestCase):
             else:
                 stage = 0  # Section 5.1 base performance and operational details.
             stages.append(stage)
-        self.assertEqual(stages, [0] * 4 + [1] * 2 + [2] * 20 + [3] * 2 + [4] * 4 + [5] * 14)
+        self.assertEqual(stages, [0] * 4 + [1] * 2 + [2] * 20 + [3] * 2 + [4] * 2 + [5] * 14)
         self.assertEqual(jobs, build_jobs(instances, families=tuple(reversed(FAMILIES))))
         self.assertEqual([j['configuration']['battery_kwh'] for j in jobs[6:8]], [300, 300])
         self.assertEqual([j['configuration']['instance_id'] for j in jobs[6:8]], instances)
@@ -52,7 +53,7 @@ class WorkflowTests(unittest.TestCase):
         jobs = build_jobs(instance, families=['overnight'])
         self.assertEqual([j['configuration']['method'] for j in jobs], ['diesel', 'partial', 'partial'])
         self.assertFalse(jobs[-1]['configuration']['rest_charge_sync'])
-        self.assertEqual(len(build_jobs(instance, families=['base', 'overnight', 'charging_policy', 'heuristic'])), 6)
+        self.assertEqual(len(build_jobs(instance, families=['base', 'overnight', 'charging_policy', 'heuristic'])), 5)
 
     def test_input_fingerprints_are_portable_but_detect_data_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,10 +64,11 @@ class WorkflowTests(unittest.TestCase):
             linux.write_bytes(b'node,distance\n1,61\n')
             self.assertNotEqual(input_sha256(windows), input_sha256(linux))
 
-    def test_paper_plan_exactly_matches_archive_configurations(self):
+    def test_paper_plan_preserves_retained_archive_configurations(self):
         jobs = build_jobs()
         expected = {key(archive_configuration(json.loads(line))) for line in
-                    (ROOT / "output/runs/details.jsonl").read_text(encoding="utf-8-sig").splitlines()}
+                    (ROOT / "output/runs/details.jsonl").read_text(encoding="utf-8-sig").splitlines()
+                    if json.loads(line)["policy_label"] != "heuristic_full"}
         self.assertEqual({key(j['configuration']) for j in jobs}, expected)
         self.assertEqual(len(jobs), len(expected))
         self.assertTrue(all(not Path(p).is_absolute() and '\\' not in p for j in jobs for p in j['input_sha256']))
@@ -118,7 +120,7 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             row = dict(make_job('short_cl1_cu2')['configuration'], status='ok', feasible=True, schedule_valid=True)
             write_pair(Path(tmp) / 'results', [row])
-            with self.assertRaisesRegex(ValueError, 'Missing/invalid: 988'):
+            with self.assertRaisesRegex(ValueError, 'Missing/invalid: 945'):
                 prepare(tmp)
             self.assertFalse(json.loads((Path(tmp) / 'analysis/coverage.json').read_text())['ready'])
 
@@ -129,43 +131,44 @@ class ChargingRestrictionTests(unittest.TestCase):
             validate_labeling_clocks([dict(type="drive", start_time=0., end_time=5., duration_minutes=300.)])
 
     def charge(self, policy, rest_sync, at_rest):
-        network.setGlobalParams(1.49, 60, 500, 350)
-        net = object.__new__(network.Network)
-        net.charging_policy = policy
-        net.rest_charge_sync = rest_sync
-        net.nodes = {'next': {'endNode': 'destination'}}
-        net.arcs = {('cs', 'destination'): SimpleNamespace(travelTime=1)}
-        label = Label('cs', 500)
-        label.remainingBattery_min = label.remainingBattery_max = 100
-        label.reqRT_min = label.reqRT_max = 400
-        label.time_min = label.time_max = 12
-        label.elapsed_R = 0 if at_rest else 4.75
-        label.drive_B = 0
-        net._fcharge_cs(label, 'cs', 'next')
-        return label
+        solver = LabelingAlgorithm(Route((Node("cs", True), Node("destination")), (2.,)),
+                        500, 350, 1.49, policy=policy, rest_sync=rest_sync)
+        clocks = (12, 0, 0, 0 if at_rest else 4.75, 0)
+        label = Label(0, "original", 0, 100, 100, tuple(ResourceFunction(x) for x in clocks),
+                      sync_kind="rest" if at_rest else "break")
+        solver.expand(label)
+        return solver.queue[0][2].parent
 
     def test_full_charge_accounts_only_uncovered_time(self):
-        label = self.charge('full', True, False)
-        self.assertAlmostEqual(label.time_min, 12 + 400 / 350 - .75)
-        self.assertEqual(label.remainingBattery_min, 500)
-        self.assertEqual(label.remainingBattery_max, 500)
-        self.assertAlmostEqual(label.elapsed_R, 4.75 + 400 / 350 - .75)
-        self.assertEqual(label.charge_events[-1]['sync_window_type'], 'break')
+        label = self.charge("full", True, False)
+        self.assertEqual((label.lower, label.upper), (500, 500))
+        self.assertAlmostEqual(label.resources[0].value(500, 1 / 350), 12 + 400 / 350 - .75)
+        self.assertAlmostEqual(label.resources[3].value(500, 1 / 350), 4.75 + 400 / 350 - .75)
+        self.assertEqual(label.action[1].context, "break")
 
     def test_partial_charge_can_end_before_full(self):
-        label = self.charge('partial', True, False)
-        self.assertEqual(label.time_min, 12)
-        self.assertEqual(label.remainingBattery_min, 100 + 350 * .75)
+        label = self.charge("partial", True, False)
+        self.assertAlmostEqual(label.resources[0].value(label.lower, 1 / 350), 12)
+        self.assertAlmostEqual(label.lower, 100 + 350 * .75)
 
     def test_overnight_disabled_does_not_fall_back_to_break(self):
-        for policy in ('partial', 'full'):
+        for policy in ("partial", "full"):
             label = self.charge(policy, False, True)
-            self.assertAlmostEqual(label.time_min, 12 + 400 / 350)
-            self.assertAlmostEqual(label.elapsed_R, 400 / 350)
-            self.assertIsNone(label.charge_events[-1]['sync_window_type'])
+            self.assertAlmostEqual(label.resources[0].value(500, 1 / 350), 12 + 400 / 350)
+            self.assertAlmostEqual(label.resources[3].value(500, 1 / 350), 400 / 350)
+            self.assertIsNone(label.action[1].context)
             enabled = self.charge(policy, True, True)
-            self.assertEqual(enabled.time_min, 12)
-            self.assertEqual(enabled.charge_events[-1]['sync_window_type'], 'rest')
+            self.assertAlmostEqual(enabled.resources[0].value(500, 1 / 350), 12)
+            self.assertEqual(enabled.action[1].context, "rest")
+
+    def test_diesel_never_generates_charging_intervals(self):
+        from experiments.worker import solve
+        job = make_job("short_cl1_cu2", method="diesel")
+        with patch("policies.labeling.functional.resource_extensions.charge_interval",
+                   side_effect=AssertionError("Charging a diesel vehicle")):
+            result = solve(job)
+        self.assertTrue(result["schedule_valid"])
+        self.assertFalse(any(e["type"] == "charge" for e in result["activity_timeline"]))
 
 
 if __name__ == '__main__':

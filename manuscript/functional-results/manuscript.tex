@@ -445,7 +445,7 @@ Each such subnetwork has two intermediate nodes specific to \((i,j)\): a fit sta
 \right\}.
 \end{align*}
 
-A fit state represents a situation in which driving may continue. A dull
+Every leg starts in the fit state. A dull
 state represents a decision point reached after a driving extension. 
 If the truck has not yet reached node \(j\) of the current route arc \(a=(i,j)\in\mathcal A\), the driver must take a break or daily rest before resuming driving. If the truck has reached \(j\), the algorithm may instead apply the visit REF for node \(j\).
 
@@ -488,9 +488,8 @@ arcs, \((n,s)\) and \((s,m)\), where
 \node[dull] (dullR) at (12, -3) {$\tilde{n}^{\text{dull}}_{sm}$};
 \node[main] (m) at (16,0) {$m$};
 
-% From n to left states
+% Start the leg in the fit state
 \path (n) edge node[left] {$f^{\text{start}}_{ns}$} (fitL);
-\path (n) edge node[left] {$f^{\text{start}}_{ns}$} (dullL);
 
 % Transitions between fit/dull (left side)
 \path[bend right=28] (fitL) edge node[left] {$f^{\text{drive}}_{\Delta}$} (dullL);
@@ -503,7 +502,6 @@ arcs, \((n,s)\) and \((s,m)\), where
 
 % From s to right states
 \path (cs) edge node[above] {$f^{\text{charge}}$} (fitR);
-%\path (cs) edge node[below] {$f^{\text{charge}}$} (dullR);
 
 % Transitions between fit/dull (right side)
 \path[bend right=28] (fitR) edge node[left] {$f^{\text{drive}}_{\Delta}$} (dullR);
@@ -613,8 +611,9 @@ t_{\texttt{drive}|R}-T^{\texttt{drive|R}},
 \nonumber\\
 &t_{\texttt{elapsed}|B}-T^{\texttt{elapsed|B}},
 t_{\texttt{elapsed}|R}-T^{\texttt{elapsed|R}}
-\bigr\}, \label{eq:delta1}
-\end{align}.%Table~\ref{tab:ref_temporal_hos} summarizes these extensions.
+\bigr\}. \label{eq:delta1}
+\end{align}
+Immediately after starting a leg at the origin or a customer, the algorithm also allows a zero-duration drive when $\Delta>0$. This extension changes only the state from fit to dull, allowing a break or daily rest before departure.
 
 \begin{table}[!htbp]
 \centering
@@ -1375,7 +1374,7 @@ Customer stops are generated in two steps. First, one of three customer-count ca
 Customer locations are then placed within 75~km of their cluster center in either direction along the route, while maintaining local customer-to-customer distances of 30--150~km. This produces long intercity movements between clusters and shorter local movements within them. Service times are linked to the customer-count category: 20--30 minutes per stop for few-customer instances, 10--20 minutes for medium instances, and 5--10 minutes for many-customer instances. Instance names indicate the route class, number of clusters, number of customers, and, where applicable, the allocation variant; for example, \texttt{long\_cl2\_cu5\_Balanced}.
 
 
-The 43 benchmark instances cover the route, cluster, and customer classes summarized in Table~\ref{tab:benchmark_structure}. Figure  \ref{fig:benchmark_routes} shows all benchmark routes with at most 60 km between consecutive charging stations. 
+The 43 benchmark instances cover the route, cluster, and customer classes summarized in Table~\ref{tab:benchmark_structure}. Figure~\ref{fig:benchmark_routes} shows all benchmark routes with charging stations every 60~km from the origin.
 \begin{table}[htb]
 \caption{Structural design of the benchmark instances.}
 \label{tab:benchmark_structure}
@@ -1432,7 +1431,7 @@ Customer distribution across clusters
 \begin{figure}[htbp!]
     \centering
     \includegraphics[width=0.95\linewidth]{figures/benchmark_instances/benchmark_routes.pdf}
-    \caption{The 43 benchmark routes, grouped by class and by distance within each class, with charging station spacing at 60km.}
+    \caption{The 43 benchmark routes, grouped by class and by distance within each class, with charging stations every 60~km from the origin.}
     \label{fig:benchmark_routes}
 \end{figure}
 
@@ -1440,7 +1439,7 @@ Customer distribution across clusters
 \subsection{Vehicle and charging infrastructure scenarios}
 
 % Scenario design: tested values and base settings
-A scenario specifies the truck’s battery capacity and energy consumption rate, the charging power available at stations, and the maximum spacing between stations along the route. Table~\ref{tab:scen_par} lists the base setting and the sensitivity values tested for each parameter.
+A scenario specifies the truck’s battery capacity and energy consumption rate, the charging power available at stations, and the spacing between stations along the route. Table~\ref{tab:scen_par} lists the base setting and the sensitivity values tested for each parameter.
 \begin{table}[htbp]
 \centering
 \caption{Scenario parameter values. The base setting is listed separately for each parameter.}
@@ -1454,7 +1453,7 @@ Parameter & Symbol & {Base setting} & Values tested \\
 Battery capacity (kWh)           & \(B\)              & 500  & 300, 500, 750, 1000 \\
 Energy consumption rate (kWh/km) & \(\alpha\)         & 1.49 & 1.12, 1.49, 2.08 \\
 Charging power (kW)              & \(P_{\mathrm{ch}}\) & 350  & 350, 500, 1000 \\
-Maximum station spacing (km)     & \(d_{\mathrm{CS}}\) & 60   & 40, 60, 80, 100 \\
+Station spacing (km)     & \(d_{\mathrm{CS}}\) & 60   & 40, 60, 80, 100 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1462,9 +1461,9 @@ Maximum station spacing (km)     & \(d_{\mathrm{CS}}\) & 60   & 40, 60, 80, 100 
 The investigated battery capacities span current and announced heavy-duty electric-truck configurations, which range from approximately 360 to 780~kWh \citep{volvofhElectric,mercedesEactros600,volvo2025fhaero}.  %winkler2026potential
 Charging powers of 350 and 1000~kW represent high-power CCS charging and prospective Megawatt Charging System capabilities, respectively. For example, the Mercedes-Benz eActros~600 supports up to 400~kW with CCS and 1000~kW with MCS \citep{mercedesEactros600}. In our model, these values are treated as constant charging rates; the 1000~kW case should therefore be interpreted as a future scenario. Energy-consumption rates of 1.12, 1.49, and 2.08~kWh/km represent operating conditions ranging from favorable to demanding, around values reported in empirical studies and real-world trials \citep{volvofhElectric,le2025real}. Travel times are calculated using a fixed average speed of {60~km/h}, based on historical data provided by one of the interviewed industry partners.
 
-The maximum charging-station spacing ranges from 40 to 100~km. This range reflects the 2030 targets in EU Regulation 2023/1804 (AFIR): publicly accessible charging sites for heavy-duty vehicles must be available in each direction of travel at intervals of at most 60~km along the TEN-T core network and 100~km along the comprehensive network; including at least two 350~kW charging points on the core network and one on the comprehensive network \citep{eu2023afir}.
+The station spacing ranges from 40 to 100~km. This range reflects the 2030 targets in EU Regulation 2023/1804 (AFIR): publicly accessible charging sites for heavy-duty vehicles must be available in each direction of travel at intervals of at most 60~km along the TEN-T core network and 100~km along the comprehensive network; including at least two 350~kW charging points on the core network and one on the comprehensive network \citep{eu2023afir}.
 
-Charging stations are inserted separately along each route leg. If a leg is shorter than the selected maximum spacing, one station is placed at its midpoint. Otherwise, stations are distributed such that the distance between consecutive charging opportunities does not exceed the selected spacing. The spacing parameter thus represents an upper bound rather than the exact distance between neighboring stations.
+We place charging stations every \(d_{\mathrm{CS}}\)~km along the route, starting \(d_{\mathrm{CS}}\)~km from the origin. We measure distance continuously across customer visits. If a station coincides with a customer, the truck can charge before service. We omit stations at the destination, so the final stretch may be shorter than \(d_{\mathrm{CS}}\)~km.
 
 
 
@@ -1584,11 +1583,11 @@ While very little charging takes place outside breaks and daily rests, electric 
         \cmidrule(l){3-5}
         & & Uncovered charging & Extra breaks & Total \\
         \midrule
-        Short & 4/13 & 6.6 (28\%) & 17.3 (72\%) & 23.9 \\
-        Medium & 11/15 & 10.0 (20\%) & 39.0 (80\%) & 49.0 \\
-        Long & 15/15 & 12.5 (9\%) & 132.0 (91\%) & 144.5 \\
+        Short & 5/13 & 0.0 (0\%) & 20.8 (100\%) & 20.8 \\
+        Medium & 11/15 & 0.0 (0\%) & 45.0 (100\%) & 45.0 \\
+        Long & 15/15 & 3.0 (2\%) & 138.0 (98\%) & 141.0 \\
         \midrule
-        All instances & 30/43 & 9.9 (13\%) & 64.9 (87\%) & 74.7 \\
+        All instances & 31/43 & 1.0 (1\%) & 70.1 (99\%) & 71.2 \\
         \bottomrule
     \end{tabular}
 \end{table}
@@ -1661,7 +1660,7 @@ Figure~\ref{fig:conditions_sensitivity} shows the \emph{ceteris paribus} effects
 We observe that battery capacity strongly affects performance. Increasing capacity from 300 to 1000~kWh reduces the mean time penalty from 3.10\% to 0.13\%, with 40 of 43 instances matching diesel duration at the largest capacity. 
 Higher charging power provides smaller gains. Increasing power from 350 to 1000~kW reduces the mean penalty from 1.46\% to 0.69\%, while the number of instances matching diesel duration remains at 11. 
 
-Station spacing also matters: increasing the maximum spacing from 60 to 100~km raises the mean penalty from 1.46\% to 2.86\%. The effect of station spacing is not always monotonic. On long routes, the mean time penalty is higher at 40 km spacing (2.04\%) than at 60 km (1.84\%). Because station locations are generated separately for each spacing, even a denser network can shift chargers away from the most suitable break and rest locations.
+Increasing station spacing from 60 to 100~km raises the mean penalty from 1.46\% to 2.86\%. The effect of station spacing is not always monotonic. On long routes, the mean time penalty is higher at 40 km spacing (2.04\%) than at 60 km (1.84\%). Because station locations are generated separately for each spacing, even a denser network can shift chargers away from the most suitable break and rest locations.
 
 Finally, higher energy consumption sharply increases time penalties. At 2.08~kWh/km, the mean penalty reaches 4.37\%, compared with 1.46\% at the base consumption of 1.49~kWh/km. For long routes, the additional time relative to diesel rises from 2.4 to 6.1~hours on average. 
 
@@ -1792,11 +1791,10 @@ During the preparation of this work, the authors used GPT-6 to assist with langu
 \begin{algorithmic}[1]
 \Require Prescribed route, battery capacity \(B\), charging power \(P_{\mathrm{ch}}\),
          consumption rate \(\alpha\), CS spacing \(d_{\mathrm{CS}}\),
-         synchronization horizon \(t_{\mathrm{sync}}\), policy
-         \(p\in\{\textsc{Full},\textsc{Overlap}\}\)
+         synchronization horizon \(t_{\mathrm{sync}}\)
 \Ensure Feasible activity schedule or an infeasibility declaration
 
-\State Insert the charging opportunities along the prescribed route
+\State Place stations every \(d_{\mathrm{CS}}\)~km from the origin, strictly before the destination
 \State Initialize time and HoS counters to zero and \(\mathrm{SOC}\gets B\)
 
 \For{each next route node or charging opportunity \(j\)}
@@ -1832,13 +1830,9 @@ During the preparation of this work, the authors used GPT-6 to assist with langu
             \State \textbf{continue}
         \EndIf
 
-        \If{\(p=\textsc{Full}\)}
-            \State Set target SOC to \(B\)
-        \Else
-            \State Set target SOC to the energy obtainable during the selected
-                   break or rest
-            \State Increase target SOC to \(E_{\mathrm{next}}\) if required
-        \EndIf
+        \State Set target SOC to the level reached by charging during the
+               selected break or rest, capped at \(B\)
+        \State Increase target SOC to \(E_{\mathrm{next}}\) if required
 
         \If{a break and its excess charging time violate the daily elapsed limit}
             \State Replace the break by a daily rest

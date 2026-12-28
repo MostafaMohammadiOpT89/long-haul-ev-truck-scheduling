@@ -3,7 +3,7 @@ import csv
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, TABLES
 
 COLORS = ("#E5A34C", "#A195B8", "#007A78")
 ROUTES = (("short", "Short"), ("med", "Medium"), ("long", "Long"))

@@ -8,8 +8,8 @@ single_scenario_runner.py: pure JSON on stdout, nothing else).
 Example:
   python driver_heuristic_runner.py --instance_name short_cl1_cu2 \
       --instance_path instances/short_cl1_cu2/short_cl1_cu2.txt \
-      --consumption 1.49 --distance_per_cs 60 --battery_cap 750 --charging_power 350 \
-      --policy full [--t_sync 1.0]
+      --consumption 1.49 --distance_per_cs 60 --battery_cap 500 --charging_power 350 \
+      --policy overlap [--t_sync 1.0]
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def main() -> int:
     parser.add_argument("--distance_per_cs", type=float, required=True)
     parser.add_argument("--battery_cap", type=float, required=True)
     parser.add_argument("--charging_power", type=float, required=True)
-    parser.add_argument("--policy", choices=list(dh.POLICIES), default="full")
+    parser.add_argument("--policy", choices=list(dh.POLICIES), default="overlap")
     parser.add_argument("--t_sync", type=float, default=None, help="Hours; default distance_per_cs / speed.")
     args = parser.parse_args()
 

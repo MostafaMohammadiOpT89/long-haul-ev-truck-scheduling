@@ -2,7 +2,7 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 from analysis.conditions.run import KEYS, PARAMETERS, shared_limit, draw_sensitivity
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, TABLES
 
 stats = pd.read_csv(TABLES / "conditions/tables/sensitivity.csv")
 limits = shared_limit(stats)

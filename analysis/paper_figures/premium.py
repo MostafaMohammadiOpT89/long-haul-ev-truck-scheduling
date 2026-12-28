@@ -6,7 +6,7 @@ import numpy as np
 from reportlab.lib.colors import HexColor, white
 from reportlab.pdfgen.canvas import Canvas
 
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, TABLES
 folder = FIGURES / "simple_rules"
 tables = TABLES / "simple_rules/tables"
 with (tables / "paired_routes.csv").open(newline="") as source:
@@ -20,8 +20,9 @@ c = Canvas(str(folder / "overlap_premium.pdf"), pagesize=(460,158))
 c.setTitle("Route-time premium of the driver-inspired heuristic")
 ink = HexColor("#24333A")
 left, right, bottom = 47, 348, 34
-tick_step = 5
-limit = tick_step * math.ceil(max(float(r["gap"]) for r in rows) / tick_step)
+maximum = max(float(r["gap"]) for r in rows)
+tick_step = 1 if maximum <= 8 else 5
+limit = tick_step * max(1, math.ceil(maximum / tick_step))
 def pos(value):
     return left + value / limit * (right-left)
 

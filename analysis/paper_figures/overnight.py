@@ -3,7 +3,7 @@ import csv
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, TABLES
 folder = FIGURES / "conditions"
 source = TABLES / "conditions/tables/overnight_summary.csv"
 with source.open(newline="") as stream:

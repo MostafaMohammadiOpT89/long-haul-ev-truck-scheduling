@@ -6,7 +6,7 @@ import numpy as np
 from reportlab.lib.colors import HexColor, white
 from reportlab.pdfgen.canvas import Canvas
 
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, TABLES
 folder = FIGURES / "charging_policy"
 tables = TABLES / "charging_policy/tables"
 with (tables / "paired_routes.csv").open(newline="") as source:

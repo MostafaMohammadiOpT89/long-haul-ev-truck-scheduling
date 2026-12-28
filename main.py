@@ -1,12 +1,12 @@
 """Run one instance + scenario + method. Edit below, or override from the CLI."""
 import argparse
-from experiments.schema import Scenario, METHODS, LABELING_ALGORITHMS, CHARGING_FALLBACKS, make_job
+from experiments.schema import Scenario, METHODS, LABELING_ALGORITHMS, make_job
 from experiments.execution import run_jobs
-from main_parameter_settings import LABELING_ALGORITHM, FUNCTIONAL_CHARGING_FALLBACK
+from main_parameter_settings import LABELING_ALGORITHM
 
 # VS Code: edit these values, then choose Run Python File.
 INSTANCE = "short_cl1_cu2"
-METHOD = "partial"
+METHOD = "partial"  # "full" requires a full battery after each positive charge.
 SCENARIO = Scenario()  # Reads the base values from main_parameter_settings.py.
 BATCH_NAME = None  # None creates a fresh timestamped batch on every invocation.
 TIME_LIMIT_SECONDS = None
@@ -15,14 +15,16 @@ TIME_LIMIT_SECONDS = None
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instance", default=INSTANCE)
-    parser.add_argument("--method", choices=METHODS, default=METHOD)
+    parser.add_argument("--method", choices=METHODS, default=METHOD,
+                        help="Use partial or full charging for EV labeling. Both allow passing a station.")
     parser.add_argument("--labeling-algorithm", choices=LABELING_ALGORITHMS, default=LABELING_ALGORITHM)
-    parser.add_argument("--charging-fallback", choices=CHARGING_FALLBACKS, default=FUNCTIONAL_CHARGING_FALLBACK)
     parser.add_argument("--battery", type=float, default=SCENARIO.battery_kwh)
     parser.add_argument("--power", type=float, default=SCENARIO.charging_power_kw)
     parser.add_argument("--spacing", type=float, default=SCENARIO.station_spacing_km)
     parser.add_argument("--consumption", type=float, default=SCENARIO.consumption_kwh_per_km)
-    parser.add_argument("--rest-charge-sync", action=argparse.BooleanOptionalAction, default=SCENARIO.rest_charge_sync)
+    parser.add_argument("--rest-charge-sync", action=argparse.BooleanOptionalAction,
+                        default=SCENARIO.rest_charge_sync,
+                        help="Allow charging during daily rests. Break charging remains available for EV labeling.")
     parser.add_argument("--t-sync", type=float, default=SCENARIO.t_sync_hours)
     parser.add_argument("--batch", default=BATCH_NAME)
     parser.add_argument("--time-limit", type=float, default=TIME_LIMIT_SECONDS)
@@ -43,7 +45,6 @@ def main():
         scenario=scenario,
         method=args.method,
         labeling_algorithm=args.labeling_algorithm,
-        charging_fallback=args.charging_fallback,
         families=["single"],
     )
 

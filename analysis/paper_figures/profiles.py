@@ -4,7 +4,7 @@ from math import isclose
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, DETAILS
 out = FIGURES / "charging_policy"
 instance = "long_cl3_cu12_Balanced"
 profiles = {}
@@ -101,7 +101,13 @@ for idx, mode in enumerate(("full","partial")):
             label(x(hour),bottom-12,str(hour),8,"center")
 label((left+right)/2,6,"Elapsed time since departure (h)",9,"center")
 c.saveState();c.translate(11,102);c.rotate(90);label(0,0,"Battery energy (kWh)",9,"center");c.restoreState()
-line(160,196,171,196,driving,profile_width);label(175,193.5,"Not charging")
-charge_line(248,191,250,201);label(255,193.5,"Charging")
-top_up_dot(309,196);label(316,193.5,"Charge outside a break or rest")
+standalone = any(not event[-1] for profile in profiles.values() for event in profile[3])
+anchor = 160 if standalone else 280
+line(anchor,196,anchor+11,196,driving,profile_width)
+label(anchor+15,193.5,"Not charging")
+charge_line(anchor+88,191,anchor+90,201)
+label(anchor+95,193.5,"Charging")
+if standalone:
+    top_up_dot(309,196)
+    label(316,193.5,"Charge outside a break or rest")
 c.save()

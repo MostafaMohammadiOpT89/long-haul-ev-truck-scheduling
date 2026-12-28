@@ -1,5 +1,6 @@
-"""SOC-functional labeling from Labeling_charge_sync.pdf (7 December 2026).
+"""Functional labeling with continuous energy intervals and analytical charging."""
 
-This implementation is independent of partial_recharge, which remains available
-as the legacy labeling algorithm.
-"""
+from .resources import Label
+from .labeling_algorithm import LabelingAlgorithm
+
+__all__ = ["Label", "LabelingAlgorithm"]

@@ -8,7 +8,9 @@ import subprocess
 import sys
 
 from common.paths import ROOT
+from common.route import STATION_PLACEMENT
 from define_experiments import build_jobs
+from experiments.schema import functional_mode
 from experiments.results import clean, normalize_result, read_records, write_json
 from main_parameter_settings import BASE_SCENARIO
 from validate_results import key
@@ -23,6 +25,8 @@ def as_analysis_record(row, index):
     if not heuristic and row.get("labeling_algorithm", "legacy") == "functional":
         mode = row.get("charging_fallback", "stop")
         algorithm = "functional_labeling" if mode == "stop" else f"functional_labeling_{mode}"
+        if row.get("solver_used") == "exact":
+            algorithm = "polyhedral_exact_labeling"
     elif not heuristic and row.get("labeling_algorithm") == "exact":
         algorithm = "polyhedral_exact_labeling"
     base = all(row[k] == BASE_SCENARIO[k] for k in ("battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km"))
@@ -37,6 +41,7 @@ def as_analysis_record(row, index):
     config = dict(instance_id=row["instance_id"], job_instance_name=row["instance_id"],
         job_algorithm=algorithm, job_policy=policy, job_tag="diesel_lb" if method == "diesel" else "",
         job_experiment=cohort, job_battery_cap=row["battery_kwh"], job_charging_power=row["charging_power_kw"],
+        job_station_placement=row.get("station_placement") or "historical_per_leg",
         job_distance_per_cs=row["station_spacing_km"], job_consumption=row["consumption_kwh_per_km"],
         job_rest_charge_sync=row["rest_charge_sync"], job_cs_service_time_h=0.0,
         job_t_sync_hours=row["t_sync_hours"], job_safety_buffer_frac=None)
@@ -60,24 +65,33 @@ def prepare(source):
     source = Path(source).resolve()
     folder = source if source.is_dir() else source.parent
     rows = read_records(source)
+    placements = sorted({r.get("station_placement") or "historical_per_leg" for r in rows})
     algorithms = sorted({r.get("labeling_algorithm", "legacy") for r in rows if not r["method"].startswith("heuristic")})
-    fallbacks = sorted({r.get("charging_fallback", "stop") for r in rows if r.get("labeling_algorithm") == "functional"})
+    functional = [r for r in rows if r.get("labeling_algorithm") == "functional" and r["method"] != "diesel"]
+    fallbacks = sorted({r.get("charging_fallback", "stop") for r in functional})
     expected = {key(j["configuration"]) for j in build_jobs()}
     observed = Counter(key(row) for row in rows)
     good = {key(r) for r in rows if r["status"] == "ok" and r["feasible"] is True and r["schedule_valid"] is True}
     coverage = dict(expected_runs=len(expected), observed_runs=len(rows),
-                    labeling_algorithms=algorithms,
+                    station_placements=placements, labeling_algorithms=algorithms,
                     charging_fallbacks=fallbacks,
                     missing_configurations=[list(k) for k in sorted(expected - good, key=str)],
                     duplicate_configurations=[list(k) for k, n in observed.items() if n > 1],
                     unexpected_configurations=[list(k) for k in observed.keys() - expected])
-    coverage["ready"] = len(algorithms) <= 1 and len(fallbacks) <= 1 and not any(coverage[k] for k in ("missing_configurations", "duplicate_configurations", "unexpected_configurations"))
+    # The paper suite uses two policies for unsupported intervals, fixed by
+    # experiment. Old single-mode archives remain readable.
+    modes_valid = len(fallbacks) <= 1 or all(
+        r.get("charging_fallback") == functional_mode(r["method"], r["rest_charge_sync"]) for r in functional)
+    placement_valid = placements == [STATION_PLACEMENT]
+    coverage["ready"] = placement_valid and len(algorithms) <= 1 and modes_valid and not any(
+        coverage[k] for k in ("missing_configurations", "duplicate_configurations", "unexpected_configurations"))
     write_json(folder / "analysis" / "coverage.json", coverage)
     if not coverage["ready"]:
-        raise ValueError(f"Paper analysis requires 989 unique successful runs. Missing/invalid: {len(coverage['missing_configurations'])}; "
+        raise ValueError(f"Paper analysis requires {len(expected)} unique successful runs. Missing/invalid: {len(coverage['missing_configurations'])}; "
                          f"duplicate configurations: {len(coverage['duplicate_configurations'])}; unexpected: {len(coverage['unexpected_configurations'])}. "
+                         f"Use one station placement ({STATION_PLACEMENT}) per analysis dataset (found: {placements}). "
                          f"Use one labeling algorithm per analysis dataset (found: {algorithms}). "
-                         f"Use one charging fallback setting (found: {fallbacks}). "
+                         f"Use consistent charging settings (found: {fallbacks}). "
                          f"See {folder / 'analysis/coverage.json'}. For small validation batches use validate_results.py.")
     destination = folder / "analysis" / "inputs"
     destination.mkdir(parents=True, exist_ok=True)

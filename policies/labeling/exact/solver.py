@@ -13,9 +13,11 @@ import time
 import numpy as np
 from scipy.optimize import linprog
 
-from ..functional.resources import BREAK, REST, SPEED, LIMITS
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, SPEED_KMH, TIME_LIMITS as LIMITS
 from .geometry import Polytope
 
+# Column positions in each resource vector. The first five match LIMITS.
+# SOC is energy in kWh and REM is timeToNext in driving hours.
 T, DR, DB, ER, EB, SOC, REM = range(7)
 EPS = 1e-8
 OPT_TOL = 1e-6
@@ -73,7 +75,7 @@ class Solver:
             raise ValueError("Invalid charging policy or physical parameters")
         self.route, self.capacity, self.power, self.consumption = route, capacity, power, consumption
         self.rho, self.policy, self.rest_sync = 1 / power, policy, rest_sync
-        self.scales = np.array([168., 9., 4.5, 13., 6., capacity, max(1., max(route.driving))])
+        self.scales = np.array([*LIMITS, capacity, max(1., max(route.driving))])
         self.generated = self.expanded = self.dominated = self.bound_pruned = 0
         self.geometry_statistics = dict(convex_hull_fallbacks=0, maximum_hull_fallback_points=0)
         self.max_vertices = 1
@@ -96,20 +98,20 @@ class Solver:
         remaining = (p[:, REM] + self.drive_tail[label.node + 1]
                      if label.state != "original" else np.full(len(p), self.drive_tail[label.node]))
         service = self.service_tail[label.node]
-        rests = max(0, math.ceil((np.min(p[:, DR] + remaining) - EPS) / 9) - 1,
-                    math.ceil((np.min(p[:, ER] + remaining + service) - EPS) / 13) - 1)
-        interruptions = max(0, math.ceil((np.min(p[:, DB] + remaining) - EPS) / 4.5) - 1,
-                            math.ceil((np.min(p[:, EB] + remaining + service) - EPS) / 6) - 1)
+        rests = max(0, math.ceil((np.min(p[:, DR] + remaining) - EPS) / LIMITS[DR]) - 1,
+                    math.ceil((np.min(p[:, ER] + remaining + service) - EPS) / LIMITS[ER]) - 1)
+        interruptions = max(0, math.ceil((np.min(p[:, DB] + remaining) - EPS) / LIMITS[DB]) - 1,
+                            math.ceil((np.min(p[:, EB] + remaining + service) - EPS) / LIMITS[EB]) - 1)
         breaks = max(0, interruptions - rests)
-        regulatory = REST * rests + BREAK * breaks
+        regulatory = MIN_REST_HOURS * rests + MIN_BREAK_HOURS * breaks
         energy_driving = self.drive_tail[label.node + (label.state != "original")]
-        charge = max(0., (energy_driving * SPEED * self.consumption - p[:, SOC].max()) / self.power)
+        charge = max(0., (energy_driving * SPEED_KMH * self.consumption - p[:, SOC].max()) / self.power)
         # At any one interruption, free energy cannot exceed one battery fill.
         # Adding more breaks costs at least the extra free charging it provides;
         # substituting a rest for a break has the same monotonicity. Therefore
         # the relaxation is minimized by these necessary minimum stop counts.
-        free_rest = min(REST, self.capacity / self.power) if self.rest_sync else 0.
-        free_break = min(BREAK, self.capacity / self.power)
+        free_rest = min(MIN_REST_HOURS, self.capacity / self.power) if self.rest_sync else 0.
+        free_break = min(MIN_BREAK_HOURS, self.capacity / self.power)
         current_free = (free_rest if label.sync_kind == "rest" else
                         free_break if label.sync_kind == "break" else 0.)
         extra = max(0., charge - current_free - rests * free_rest - breaks * free_break)
@@ -167,19 +169,19 @@ class Solver:
                          poly.points, label.sync_kind if sync_kind == "inherit" else sync_kind,
                          label, poly.weights, action), poly)
 
-    def start(self, label, state="fit"):
+    def start(self, label):
         poly = self.poly(label)
         duration = self.route.driving[label.node]
-        energy = duration * SPEED * self.consumption
+        energy = duration * SPEED_KMH * self.consumption
         if poly.coordinate(SOC, lower=energy) is None:
             return
         poly.points[:, SOC] -= energy
         poly.points[:, REM] = duration
-        self.child(label, poly, ("start", energy), state=state)
+        self.child(label, poly, ("start", energy), state="fit")
 
     def charge_start(self, label, context=None):
         poly = self.poly(label)
-        h = REST if context == "rest" else BREAK if context == "break" else 0.
+        h = MIN_REST_HOURS if context == "rest" else MIN_BREAK_HOURS if context == "break" else 0.
         if context and poly.coordinate(ER if context == "rest" else EB, upper=0.) is None:
             return
         # Model all SOC choices, including the interior of the incoming set.
@@ -226,7 +228,7 @@ class Solver:
 
         Within a leg there is no service or charging. An earlier positive
         interruption can be moved to the first binding window/leg endpoint
-        without a worse continuation; see docs/exact_labeling.md. The maximum
+        without a worse continuation; see policies/labeling/exact/README.md. The maximum
         is piecewise affine, not one scalar chosen for the whole label.
         """
         self.child(label, self.poly(label), ("drive",), state="dull")
@@ -245,7 +247,7 @@ class Solver:
 
     def regulate(self, label, kind):
         poly = self.poly(label)
-        duration = REST if kind == "rest" else BREAK
+        duration = MIN_REST_HOURS if kind == "rest" else MIN_BREAK_HOURS
         poly.points[:, T] += duration
         if kind == "rest":
             poly.points[:, 1:5] = 0.
@@ -287,9 +289,8 @@ class Solver:
             self.expanded += 1
             if label.state == "original":
                 self.start(label)
-                if not self.route.nodes[label.node].station:
-                    self.start(label, "dull")
-                elif label.points[:, SOC].min() < self.drive_tail[label.node] * SPEED * self.consumption - EPS:
+                if (self.route.nodes[label.node].station
+                        and label.points[:, SOC].min() < self.drive_tail[label.node] * SPEED_KMH * self.consumption - EPS):
                     self.charge_start(label)
                     if label.sync_kind == "break" or (label.sync_kind == "rest" and self.rest_sync):
                         self.charge_start(label, label.sync_kind)

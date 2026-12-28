@@ -1,10 +1,11 @@
 """Base-case route penalties by route class."""
 import csv
+import math
 from math import hypot
 import numpy as np
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor, white
-from analysis.paper_figures.paths import ROOT, FIGURES, TABLES, DETAILS, TABLES, DETAILS
+from analysis.paper_figures.paths import FIGURES, TABLES
 
 
 out=FIGURES/"conditions"
@@ -13,7 +14,8 @@ with (source/"tables/base_pairs.csv").open(newline="") as f: rows=list(csv.DictR
 with (source/"tables/base_case.csv").open(newline="") as f: summary={r["route_class"]:r for r in csv.DictReader(f)}
 names=["time_penalty","extra_time"]
 width,height=238,132
-for name,field,last,step,unit in zip(names,["gap_pct","gap_minutes"],[7,350],[1,50],["%"," min"]):
+for name,field,step,unit in zip(names,["gap_pct","gap_minutes"],[1,50],["%"," min"]):
+    last = max(step, math.ceil(max(float(r[field]) for r in rows) / step) * step)
     c=Canvas(str(out/(name+".pdf")),pagesize=(width,height))
     c.translate(0,-10)
     ink=HexColor("#24333A")

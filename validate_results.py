@@ -53,6 +53,8 @@ def compare(source, tolerance=1e-7):
         comparisons.append(dict(batch_id=row["batch_id"], run_id=row["run_id"], instance_id=row["instance_id"],
             method=row["method"], rest_charge_sync=row["rest_charge_sync"], status=row["status"],
             labeling_algorithm=row.get("labeling_algorithm", "legacy") if not row["method"].startswith("heuristic") else None,
+            station_placement=row.get("station_placement") or "historical_per_leg",
+            archive_station_placement="historical_per_leg",
             archive_found=reference is not None, schedule_valid=valid, validation_error=validation_error,
             new_hours=actual, archive_hours=expected,
             difference_minutes=(actual - expected) * 60 if actual is not None and expected is not None else None,
@@ -68,6 +70,8 @@ def main():
     rows = compare(args.results)
     destination = args.output or (args.results if args.results.is_dir() else args.results.parent) / "validation"
     write_pair(destination, rows)
+    if any(r["station_placement"] != r["archive_station_placement"] for r in rows):
+        print("The reference archive used per-leg placement. Different station locations can change route times.")
     for row in rows:
         print(f"{'MATCH' if row['objective_matches'] else 'DIFFERENCE'} {row['run_id']}: new={row['new_hours']}, archive={row['archive_hours']}")
     print(f"{sum(r['objective_matches'] for r in rows)}/{len(rows)} objectives match with valid physical schedules.")

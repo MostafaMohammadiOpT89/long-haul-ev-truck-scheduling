@@ -16,6 +16,8 @@ output/reconstructed*/
 !output/runs/one_at_a_time_coverage.csv
 !output/runs/missing_partial_runs.csv
 !output/runs/details.jsonl
+!output/runs/fixed_from_origin/
+!output/runs/fixed_from_origin/details.jsonl
 !output/runs/catalog.json
 
 output/executions/

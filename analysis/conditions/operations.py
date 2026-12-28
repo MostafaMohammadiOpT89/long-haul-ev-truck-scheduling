@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from analysis.conditions.data import CLASSES, NAMES, sha
+from main_parameter_settings import MIN_BREAK_HOURS
 from analysis.common.schedules import DETAILS, load_details, durations as schedule_durations, reconstruct_charges as schedule_charges
 
 TOL = 1e-6
@@ -59,7 +60,7 @@ def analyze(base):
         assert abs(delta["charge"] + delta["break"] - row.gap_minutes) < TOL
         assert delta["charge"] >= -TOL and delta["break"] >= -TOL
         extra_breaks = ev["number_of_breaks"] - diesel["number_of_breaks"]
-        assert abs(45 * extra_breaks - delta["break"]) < TOL
+        assert abs(60 * MIN_BREAK_HOURS * extra_breaks - delta["break"]) < TOL
         assert abs(delta["charge"] - ev["total_idle_charging_time_minutes"]) < TOL
         category = ("no penalty" if row.gap_minutes < TOL else
                     "charging only" if delta["break"] < TOL else
@@ -111,26 +112,27 @@ def penalty_summary(data):
 
 
 def write_penalty_table(summary, folder):
+    """Keep the same columns as the manuscript's Section 5.1 table."""
     lines = [r"\begin{table}[htbp]", r"    \centering",
-             r"    \caption{Base-case sources of additional route time relative to diesel, by route class.}",
-             r"    \label{tab:penalty_summary}", r"    \small", r"    \setlength{\tabcolsep}{4pt}",
-             r"    \begin{tabular}{@{}lrrrrrr@{}}", r"    \toprule",
-             r"    Route class & $n$ & \multicolumn{2}{c}{Instances with} & \multicolumn{3}{c}{Mean additional time (min)} \\",
-             r"    \cmidrule(lr){3-4}\cmidrule(l){5-7}",
-             r"     & & No penalty & Extra breaks & Charging & Breaks & Total \\", r"    \midrule"]
-    for row in summary.itertuples():
-        cells = [NAMES[row.route_class], str(row.n), str(row.no_penalty), str(row.with_extra_breaks),
-                 f"{row.mean_outside_minutes:.1f}", f"{row.mean_extra_break_minutes:.1f}",
-                 f"{row.mean_penalty_minutes:.1f}"]
-        if row.route_class == "all":
-            lines.append(r"    \midrule")
-            cells = [r"\textbf{" + c + "}" for c in cells]
-        lines.append("    " + " & ".join(cells) + r" \\")
-    lines += [r"    \bottomrule", r"    \end{tabular}",
-              r"    \par\smallskip", r"    \begin{minipage}{\linewidth}\footnotesize",
-              r"    Charging denotes time spent charging outside breaks and daily rests; Breaks denotes additional break time relative to diesel. Their sum equals the total penalty. Driving, customer-service, and daily-rest durations are identical within each pair.",
-              r"    Means include zero penalties and weight instances equally. Extra breaks counts instances with at least one additional break, including those that also incur uncovered charging time.",
-              r"    \end{minipage}", r"\end{table}", ""]
+             r"    \caption{Sources of additional route time relative to diesel. Percentages in parentheses give each source's share of the row total.}",
+             r"    \label{tab:penalty_summary}", r"    \small", r"    \setlength{\tabcolsep}{5pt}",
+             r"    \begin{tabular}{@{}lcrrr@{}}", r"        \toprule",
+             r"        \multirow{2}{*}{Route class} & \multirow{2}{*}{\shortstack{Instances with\\extra breaks}}",
+             r"        & \multicolumn{3}{c}{Mean additional time (min)} \\",
+             r"        \cmidrule(l){3-5}",
+             r"        & & Uncovered charging & Extra breaks & Total \\", r"        \midrule"]
+    for r in summary.itertuples():
+        if r.route_class == "all":
+            lines.append(r"        \midrule")
+        def component(minutes):
+            if r.mean_penalty_minutes < TOL:
+                return "0.0"
+            return f"{minutes:.1f} ({100 * minutes / r.mean_penalty_minutes:.0f}\\%)"
+        cells = [NAMES[r.route_class], f"{r.with_extra_breaks}/{r.n}",
+                 component(r.mean_outside_minutes), component(r.mean_extra_break_minutes),
+                 f"{r.mean_penalty_minutes:.1f}"]
+        lines.append("        " + " & ".join(cells) + r" \\")
+    lines += [r"        \bottomrule", r"    \end{tabular}", r"\end{table}", ""]
     (folder / "penalty_summary.tex").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -139,13 +141,16 @@ def select_examples(base, data, events):
     ranked = data.merge(base[["instance_id", "makespan_hours"]], on="instance_id").sort_values(["makespan_hours", "instance_id"])
     rest_ids = set(events.loc[events.context.eq("rest"), "instance_id"])
     zero = ranked[ranked.penalty_minutes.lt(TOL) & ranked.instance_id.isin(rest_ids)]
-    outside = ranked[ranked.outside_minutes.gt(TOL)]
+    standalone = set(events.loc[events.context.eq("outside"), "instance_id"])
+    outside = ranked[ranked.instance_id.isin(standalone)]
     breaks = ranked[ranked.outside_minutes.abs().lt(TOL) & ranked.extra_break_minutes.gt(TOL)]
-    assert not zero.empty and not outside.empty and not breaks.empty
+    if zero.empty or outside.empty or breaks.empty:
+        raise ValueError("The three timeline examples require a tie, a separate charge and an extra break.")
     rest = "short_cl2_cu4_Balanced" if "short_cl2_cu4_Balanced" in set(zero.instance_id) else zero.instance_id.iloc[0]
+    extra = "short_cl2_cu5_Balanced" if "short_cl2_cu5_Balanced" in set(breaks.instance_id) else breaks.instance_id.iloc[0]
     return [(rest, "rest_overlap", "Charging within daily rests"),
             (outside.instance_id.iloc[0], "early_charge", "Charging outside breaks and rests"),
-            (breaks.instance_id.iloc[0], "extra_breaks", "Charging within additional breaks")]
+            (extra, "extra_breaks", "Charging within additional breaks")]
 
 
 def generate(base, out):

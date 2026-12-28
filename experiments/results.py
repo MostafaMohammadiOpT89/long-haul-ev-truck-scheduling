@@ -4,12 +4,14 @@ import json
 import math
 from pathlib import Path
 
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, TIME_LIMITS
+
 
 # Read left to right: configuration, execution, headline results, summaries,
 # diagnostics, and finally the potentially large operational records.
 COLUMN_GROUPS = (
-    ("run_id", "batch_id", "families", "instance_id", "method", "labeling_algorithm", "charging_fallback", "battery_kwh",
-     "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km",
+    ("run_id", "batch_id", "families", "instance_id", "method", "labeling_algorithm", "solver_used", "charging_fallback", "battery_kwh",
+     "charging_power_kw", "station_spacing_km", "station_placement", "consumption_kwh_per_km",
      "rest_charge_sync", "t_sync_hours", "cs_service_time_h", "synchronization_enabled",
      "number_of_customer_locations", "number_of_cs_on_route"),
     ("machine_id", "started_at", "time_limit_seconds"),
@@ -183,7 +185,6 @@ def validate_result(result, config):
 
 def validate_labeling_clocks(timeline):
     """Independently replay the non-overlapping labeling activity timeline."""
-    from policies.labeling.partial_recharge import network as rules
     drive_b = drive_r = elapsed_b = elapsed_r = cursor = 0.0
     tolerance = 1e-6
     for event in timeline:
@@ -192,11 +193,11 @@ def validate_labeling_clocks(timeline):
             raise ValueError("Gap, overlap or negative duration in labeling schedule")
         kind = event["type"]
         if kind == "rest":
-            if duration + tolerance < rules.minTimeRest:
+            if duration + tolerance < MIN_REST_HOURS:
                 raise ValueError("Daily rest shorter than required")
             drive_b = drive_r = elapsed_b = elapsed_r = 0.0
         elif kind == "break":
-            if duration + tolerance < rules.minTimeBreak:
+            if duration + tolerance < MIN_BREAK_HOURS:
                 raise ValueError("Break shorter than required")
             drive_b = elapsed_b = 0.0
             elapsed_r += duration
@@ -206,8 +207,8 @@ def validate_labeling_clocks(timeline):
             if kind == "drive":
                 drive_b += duration
                 drive_r += duration
-        for clock, limit in ((drive_b, rules.maxTimeDrive_B), (drive_r, rules.maxTimeDrive_R),
-                             (elapsed_b, rules.maxElapsed_B), (elapsed_r, rules.maxElapsed_R)):
+        for clock, limit in ((drive_b, TIME_LIMITS.driving_since_break), (drive_r, TIME_LIMITS.driving_since_rest),
+                             (elapsed_b, TIME_LIMITS.elapsed_since_break), (elapsed_r, TIME_LIMITS.elapsed_since_rest)):
             if clock > limit + tolerance:
                 raise ValueError(f"Hours-of-service limit exceeded after {kind}: {clock} > {limit}")
         cursor = event["end_time"]

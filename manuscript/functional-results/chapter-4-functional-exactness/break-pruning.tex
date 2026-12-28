@@ -1,0 +1,87 @@
+% Proposed replacement for Section 3.3.5. The proof is included here so it
+% can be moved as a unit to Appendix B in place of the old proof of Proposition 6.
+\subsubsection{Postponing breaks until the next charging station}
+\label{sec:charging-completeness}
+
+The selection in Section~\ref{sec:charging-selection} can fail when two ways
+of leaving a station with the same energy favour different driver limits.
+Charging less at the preceding station may leave more daily driving time,
+whereas charging more there may leave more time before the next break.
+We show that the activity sequence causing this conflict can be excluded
+when consecutive stations are sufficiently close.
+
+Let $g$ be the section between two consecutive charging stations, including
+all customer visits between them. A station counts even if the truck passes
+it without charging. Let $D_g$ and $V_g$ denote the driving and service
+times on this section. We assume
+\begin{equation}
+ D_g\le t_{\ddb},\qquad D_g+V_g\le t_{\eeb}
+ \qquad\text{for every such section }g.
+ \label{eq:station-gap}
+\end{equation}
+Thus a driver starting fully rested can complete the entire section within
+the driving and elapsed-time limits for a break.
+
+\begin{proposition}[Postponement of breaks]\label{prop:charging-coverage}
+Under \eqref{eq:station-gap}, once the driver has taken a daily rest within
+a section, the algorithm may omit all break extensions strictly before the
+next station without losing an optimal schedule. A break at that station
+remains available. Every remaining arrival interval satisfies
+\eqref{eq:mf-compat}.
+\end{proposition}
+
+\begin{proof}
+Consider a feasible schedule with a daily rest followed by a break before
+the next station. From the end of that rest, the remaining driving and
+service times are bounded by those of the entire section. By
+\eqref{eq:station-gap}, the driver can complete these activities without
+a break. Customer service may start earlier because there are no time
+windows. If another daily rest occurs before the station, any intervening
+breaks can be omitted, since that rest resets all four driver counters.
+
+After the last daily rest, replace any breaks taken before the station by
+one break at the station, using an existing station break if present.
+Driving time and energy consumption are unchanged. The replacement uses
+no more time, resets both break counters at the station and allows charging
+to overlap the break. For the same departure energy, the truck can leave
+no later and with no less time available under any driver limit. If the
+last rest itself takes place at the station, charging can overlap that rest.
+
+To see why the selection now applies, recall that the daily driving time
+is constant over each energy interval leaving a station. By
+Proposition~\ref{prop:slope_invariant}, a violation of \eqref{eq:mf-compat}
+requires $\beta^{\ddr}=\rho$, $\beta^{\eeb}=0$ and no charging overlap.
+Only a modified daily rest can introduce the positive daily-driving slope.
+That rest gives all four driver counters the same dependence on energy.
+Driving and service add constants, so a subsequent break is needed to
+produce the different slopes. The pruning rule permits such a break only
+at the station, where it makes charging overlap available. This excludes
+the only possible violation.
+\end{proof}
+
+The algorithm records whether a daily rest has occurred since the preceding
+station. Customer service preserves this information. Processing a station
+clears it, including when the charging amount is zero. A modified break
+counts as a station break only when the station has been reached and there
+is no residual driving after the break. Until the station visit, the
+dominance test compares labels with the same rest history in this respect.
+The restriction applies only between consecutive charging stations.
+
+% Accompanying edits for the proposed variant:
+% Algorithm 1, charging loop: \For{each resulting subinterval}
+% Algorithm 1, interruption step:
+% \State Generate the modified daily-rest extension.
+% \State Generate the modified break extension where permitted by
+%        Proposition~\ref{prop:charging-coverage}.
+% In Appendix B, replace the old proof of Proposition 6 with the proof above.
+% In the proof of Theorem 1, replace the two sentences on compatible and
+% incompatible intervals in the charging paragraph with the following:
+% Proposition~\ref{prop:charging-coverage} permits restricting the search to
+% schedules with no intermediate break after a daily rest in the section.
+% For each retained energy, the common drive reaches each subsequent route
+% node because the remaining driving and service fit within the break limits.
+% The ordinary visit and start extensions therefore reach the next station,
+% where a break with zero residual driving remains available. Matching
+% pruning states preserve these choices under dominance. All surviving
+% arrival intervals satisfy \eqref{eq:mf-compat}, so
+% Proposition~\ref{prop:affine_charging} applies to each non-singleton interval.

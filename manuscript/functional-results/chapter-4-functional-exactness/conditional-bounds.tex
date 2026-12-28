@@ -1,0 +1,307 @@
+% Include after the existing appendix proofs and before the bibliography.
+\section{Charging selection on longer station sections}
+\label{app:conditional-bounds}
+
+Condition~\eqref{eq:station-gap} allows us to postpone a break until the
+next charging station. If a customer visit prevents us from doing so,
+two schedules leaving the station at the same time with the same battery
+energy may differ in how far the driver can continue. We first give an
+example in which this difference determines whether a second daily rest
+is needed. We then show how to extend the labeling algorithm to retain
+the relevant charging choices.
+
+\subsection{A break that cannot be postponed}
+\label{app:long-section-example}
+
+Consider the route in Table~\ref{tab:long-section}. We use a battery
+capacity of $500$~kWh, a charging power of $350$~kW and an energy
+consumption rate of $1.49$~kWh/km. The truck leaves the origin with a
+full battery. At $60$~km/h, each kilometre takes one minute of driving.
+We express all times in this example in minutes and use the limits in
+Section~\ref{sec:ev-physical}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Prescribed route with five charging stations and two customers.
+Distances are measured from the origin.}
+\label{tab:long-section}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Node & O & P & F & G & A & X & B & E & D\\
+\midrule
+Distance (km) & 0 & 100 & 165 & 330 & 530 & 792 & 797 & 1002 & 1077\\
+Customer service (min) & --- & 105 & --- & --- & --- & 110 & --- & --- & ---\\
+Charging station & & & Yes & Yes & Yes & & Yes & Yes & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Only the section from A to B violates~\eqref{eq:station-gap}. Driving
+takes $267$ minutes, just within the limit of $270$ minutes. Serving
+customer X brings the total to $377$ minutes, exceeding the elapsed-time
+limit of $360$ minutes.
+
+\paragraph{Location of the daily rest.}
+Suppose the driver takes one daily rest, at distance $r$ from the origin.
+The daily driving limit of $540$ minutes implies
+\[
+             1077-540\le r\le540.
+\]
+The rest must therefore take place shortly after A. Even if the driver
+rests at km~$540$, reaching X and completing service takes
+$792-540+110=362$ minutes. The driver must take a break no later than
+the start of service at X. Postponing this break by just one customer
+visit to allow charging at B is infeasible.
+
+\paragraph{Charging at A and B.}
+Consider the partial schedule in which the driver takes a break at each
+of F and G, charging to capacity during both breaks. The truck reaches A
+with $500-200(1.49)=202$~kWh. Let $x$ denote the energy on arrival at B.
+Since the distance from G to B is $467$~km, the time spent charging at A is
+\[
+        a(x)=\frac{60}{350}\bigl(x+467(1.49)-500\bigr)
+            =\frac{60}{350}(x+195.83).
+\]
+After charging at A the driver continues until the daily elapsed-time
+limit binds, takes a daily rest and then takes a break immediately before
+serving X. The location of the rest is
+\[
+        r(x)=780-105-2(45)-a(x)=585-a(x).
+\]
+The affine arrival interval at B on which this limit determines the
+rest location starts at $a(x)=45$, where the daily driving limit also
+binds. It ends when the truck leaves A fully charged. Thus
+\[
+        I=[500-467(1.49)+45(350/60),\,500-267(1.49)]
+          =[66.67,102.17]\ \mathrm{kWh}.
+\]
+
+For a given departure energy at B, each additional kWh charged at A
+saves exactly as much charging time at B. However, it also moves the
+daily rest earlier along the route. On departure from B, driving time
+since the daily rest increases with $x$, whereas elapsed time since the
+break at X decreases with $x$. This is the violation of
+\eqref{eq:mf-compat}.
+
+\paragraph{Bounds imposed by the remaining route.}
+To reach E with an empty battery, the truck must leave B with
+$205(1.49)=305.45$~kWh. From the end of the break at X to arrival at E,
+service and driving take $110+5+205=320$ minutes. This leaves $40$
+minutes for charging at B. On the other hand, reaching D without a
+second daily rest requires $r(x)\ge537$, leaving at most $48$ minutes
+for charging at A. Together these restrictions give
+\begin{equation}
+  305.45-\frac{350}{60}(40)\le x
+       \le 500-467(1.49)+\frac{350}{60}(48).
+  \label{eq:long-section-bounds}
+\end{equation}
+The resulting interval is approximately $[72.1167,84.17]$~kWh.
+At the lower endpoint of $I$, charging at B takes $40.93$ minutes.
+At the midpoint of $I$, $84.42$~kWh, the daily rest starts too early
+to reach D. The same holds at the upper endpoint. Thus neither endpoint
+nor the arithmetic midpoint of $I$ preserves this continuation.
+
+\paragraph{Optimality.}
+For any $x$ satisfying~\eqref{eq:long-section-bounds}, the driver can
+take the next break at E, charge the $111.75$~kWh needed for the final
+$75$~km during this break and continue to D. For example, charging for
+$47$ minutes at A places the daily rest at km~$538$ and leaves
+approximately $38.93$ minutes of charging at B. The two daily elapsed
+times are $780$ and approximately $777.93$ minutes.
+
+To see why this schedule is optimal, first consider any schedule with
+one daily rest. At least two breaks are needed strictly before A.
+With only one, the driver would have to reach at least km~$260$ before
+taking it, but $260+105>360$. After the daily rest, one break is needed
+by the start of service at X and another strictly after B, since B is
+$280$~km from D. None of these four breaks or the daily rest can cover
+charging at A or B. Even if the truck leaves G fully charged, it must
+purchase at least $672(1.49)-500=501.28$~kWh at A and B to reach E.
+Any break during this charging is additional to the four required
+breaks. Hence route time is at least
+\[
+  1077+105+110+4(45)+660+\frac{60}{350}(501.28)
+       \simeq 2217.93\ \mathrm{minutes}.
+\]
+The schedule attains this bound. Two daily rests alone, together with
+driving and service, require $2612$ minutes.
+
+This instance falls outside the assumptions of
+Algorithm~\ref{alg:functional-labeling}. If we omit the check
+of~\eqref{eq:station-gap} and extend only the compatible intervals
+and the separately retained boundary energies, the best
+schedule found takes two daily rests, at G and B, and lasts $2780.57$
+minutes. Including the arithmetic midpoint of each incompatible interval
+gives the same result.
+
+\subsection{Retaining the charging choices}
+\label{app:retaining-charging-choices}
+
+In the example, the two bounds in~\eqref{eq:long-section-bounds} become
+apparent when we consider the break at E and the remaining drive to D.
+We need neither of these decisions when extending the label at B.
+For a departure energy $y$ at B, charging takes $60(y-x)/350$ minutes.
+Writing $c^{\ddr}$ and $c^{\eeb}$ for the two relevant resources on
+departure, we have
+\[
+ c^{\ddr}=797-r(x),\qquad
+ c^{\eeb}=110+5+\frac{60}{350}(y-x).
+\]
+Adding these equalities eliminates $x$ and gives
+\[
+ c^{\ddr}+c^{\eeb}=327+\frac{60}{350}(195.83+y).
+\]
+For $y=305.45$~kWh, the sum is approximately $412.93$ minutes.
+Continuing to E without another break requires $c^{\eeb}\le360-205=155$.
+The equality then implies $c^{\ddr}\ge257.93$ up to rounding. Reaching
+D without another daily rest requires $c^{\ddr}\le540-280=260$.
+Substituting this range in the first equality recovers
+\eqref{eq:long-section-bounds}. Keeping the two resource minima
+separately would allow us to combine the latest daily rest with the
+shortest charge at B, although these require different arrival energies.
+
+\paragraph{When to extend an incompatible interval.}
+We first apply the argument of Proposition~\ref{prop:charging-coverage}
+to the individual label. Suppose $m\ge1$ breaks follow the last daily
+rest and no charging decision intervenes. For an arrival energy $x$,
+the driver can postpone these breaks until the station if
+\begin{equation}
+ T_k^{\ddr}(x)\le t_{\ddb},\qquad
+ T_k^{\eer}(x)-m\tbr\le t_{\eeb}.
+ \label{eq:local-postponement}
+\end{equation}
+The left-hand sides give driving and elapsed time from the daily rest
+to the station after removing the breaks. Both are nondecreasing and
+affine on $I$. Hence at most one split is required. The ordinary
+extensions cover the part satisfying~\eqref{eq:local-postponement}
+through a break at the station. We use the following representation for
+the remaining part, or for all of $I$ if the test does not apply.
+
+\paragraph{Label representation.}
+A label still represents a single sequence of activities. At the first
+unresolved interval $[L,U]$ we write
+\[
+   L\le x\le U,\qquad
+   T_k^r=c_r+\beta^r x
+       \quad (r\in\RH\cup\{\mathrm{time}\}).
+\]
+We retain these relations as affine inequalities in battery energy,
+route time and the four regulatory resources. For the subsequent
+extensions, the position on a leg is common to all schedules in the
+label, so $\tnext$ is known. We also retain the predecessor and the
+type of interruption available for charging overlap.
+
+\paragraph{Updating the bounds.}
+Suppose an extension replaces a quantity $u$. Express all inequalities
+involving $u$ as lower bounds $\ell_i(\mathbf z)\le u$ and upper bounds
+$u\le b_j(\mathbf z)$, where $\mathbf z$ contains the remaining
+quantities. Keep the inequalities independent of $u$ and add
+\begin{equation}
+       \ell_i(\mathbf z)\le b_j(\mathbf z)
+       \qquad\text{for every lower bound $i$ and upper bound $j$.}
+       \label{eq:conditional-bounds}
+\end{equation}
+This is Fourier--Motzkin elimination of $u$. An equality allows direct
+substitution. We store the bounds on $u$ with the predecessor for
+reconstruction. Thus a charging choice can affect subsequent extensions
+even after its variable has been removed from the label.
+
+\paragraph{Charging.}
+For each available overlap $h$, write $x=y-q$ and impose
+$0\le q\le y\le B$. Split the extension at $\rho q=h$.
+The additional charging time in~\eqref{eq:ev-tau} is zero for
+$\rho q\le h$ and $\rho q-h$ for $\rho q\ge h$.
+In each case, substitute the incoming resource values in terms of
+the outgoing values and $q$ using Table~\ref{tab:ref_charging}.
+For example, with no overlap, incoming elapsed time since the last
+break is the outgoing value less $\rho q$. A resource reset by the
+overlapping interruption is already zero and remains zero. Apply the
+resource windows and eliminate $q$ by~\eqref{eq:conditional-bounds}.
+We retain charging overlap only for an eligible interruption at the
+station with no intervening driving, service or charging.
+
+\paragraph{Driving and interruptions.}
+Use the end of leg $(i,j)$ as the common position. Reserve $e_{ij}$,
+add $t_{ij}$ to route time and each regulatory resource, and denote
+the provisional regulatory values there by $c^r$. To insert a break or
+daily rest, let $u$ be the driving time from the interruption to $j$.
+At the interruption the resources must satisfy
+\[
+   0\le u\le t_{ij},\qquad
+   0\le c^r-u\le t_r\quad(r\in\RH).
+\]
+For a break we also require $c^{\eer}-u+\tbr\le t_{\eer}$.
+Add the interruption duration to route time. A break increases
+$c^{\eer}$ by $\tbr$ and leaves $c^{\ddr}$ unchanged. Each resource
+reset by the interruption takes the value $u$ at the common position.
+Eliminate its old value by~\eqref{eq:conditional-bounds} before making
+this replacement. Both break-related resources now equal $u$, so
+either one can represent the remaining drive. We may insert another
+interruption or complete the visit, applying the resource windows after
+service. Charging overlap at $j$ requires $u=0$.
+
+\paragraph{Label selection and reconstruction.}
+We retain the ordinary labels and dominance test of
+Section~\ref{sec:mf-alg} up to the first unresolved interval on each
+path. From that interval onwards we use conditional bounds and omit
+the ordinary dominance test on that branch. The best ordinary
+destination gives an upper bound, initially infinite if no such label
+exists. To obtain a lower bound at an extended label, eliminate all
+resources except route time on a copy of its inequalities and add the
+remaining driving and service time to the earliest represented time.
+Only labels that can improve the upper bound need to be extended.
+
+At the best destination we fix route time at its minimum and reverse
+the eliminations. Given the recovered values $\mathbf z$, choose any
+\[
+          u\in\bigl[\max_i\ell_i(\mathbf z),\,
+                       \min_j b_j(\mathbf z)\bigr].
+\]
+On reaching the first unresolved interval we have recovered its
+arrival energy $x$. The ordinary predecessor information then
+determines the earlier charging amounts and interruption locations.
+
+\begin{proposition}[Exactness with conditional bounds]
+\label{prop:conditional-bounds}
+Under the assumptions of Theorem~\ref{thm:functional-exact} other than
+\eqref{eq:station-gap}, the labeling algorithm with the above extensions
+terminates and returns a minimum-duration feasible schedule or reports
+infeasibility, in exact arithmetic.
+\end{proposition}
+
+\begin{proof}
+\emph{Ordinary labels.}
+The driving, interruption, dominance and compatible charging arguments
+in the proof of Theorem~\ref{thm:functional-exact} apply up to the first
+unresolved interval. Whenever~\eqref{eq:local-postponement} holds,
+one break at the station replaces the $m$ earlier breaks. This leaves
+daily driving unchanged, reduces daily elapsed time and route time by
+$(m-1)\tbr$, and resets both break-related resources. The construction
+in the proof of Proposition~\ref{prop:charging-coverage} applies to each
+such energy. We retain every remaining interval with its resource
+relations intact.
+
+\emph{Subsequent extensions.}
+The two charging cases cover all feasible amounts. The driving extension
+tests each interruption at its actual position. After an interruption,
+both break-related resources equal its residual driving time. Their
+nonnegativity at the next interruption requires the next residual to
+be no larger, so the interruptions occur in route order. Conversely,
+every feasible placement satisfies these tests. For fixed $\mathbf z$,
+a value of $u$ exists exactly when its largest lower bound does not
+exceed its smallest upper bound. This is equivalent to
+\eqref{eq:conditional-bounds}. Each elimination therefore preserves
+all feasible combinations of the remaining resources, and each retained
+combination has a feasible predecessor. Induction over the extensions
+gives the same property at the destination.
+
+\emph{Termination and optimality.}
+The finite horizon and positive minimum interruption duration bound
+the number of interruptions. Each extension creates finitely many
+alternatives and inequalities. The lower bound used for label selection
+cannot exceed the duration of any completion of that label. Thus the
+search terminates, and the best destination over the ordinary and
+extended labels yields a minimum-duration schedule. Reversing the
+eliminations recovers such a schedule. If neither search reaches the
+destination, no feasible schedule exists.
+\end{proof}

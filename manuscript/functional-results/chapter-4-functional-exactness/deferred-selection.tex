@@ -1,0 +1,110 @@
+% Appendix addition. Uses the notation and cross-references in main.tex.
+\subsection{Exact charging decisions for longer station sections}
+\label{app:deferred-selection}
+
+The station-section condition~\eqref{eq:station-gap} is sufficient but can be
+relaxed. The difficulty arises when two schedules leave a station with the
+same energy at the same time, yet one permits more driving before the next
+daily rest and the other permits more time before the next break. We keep
+the usual charging selection on every interval satisfying
+\eqref{eq:mf-compat}. On the remaining intervals we first test whether the
+break can be postponed and, where necessary, defer the choice of arrival
+energy.
+
+\paragraph{Splitting the arrival interval.}
+Consider an incompatible affine interval $I=[L,U]$ and let $x\in I$ be the
+arrival energy. Suppose the last daily rest was followed by $m\geq 1$ breaks
+and no charging decision before the current station. Write $D(x)$ and $E(x)$
+for driving and elapsed time since that rest. The driver could have reached
+the station without those breaks if
+\begin{equation}
+ D(x)\leq t_{\ddb},\qquad E(x)-m\tbr\leq t_{\eeb}.
+ \label{eq:local-postponement}
+\end{equation}
+Both functions are nondecreasing and affine on $I$. Thus the test covers
+an initial subinterval, possibly empty or all of $I$, and requires at most
+one cut. On the covered part, take one break at the station instead.
+Retain the uncovered part, including the cut point when there is a split.
+If the test is inapplicable, retain all of $I$. As in the ordinary extension,
+handle any additional overlap available only at an endpoint separately.
+
+\paragraph{Deferring the charging decision.}
+On a retained interval, keep $x$ as a variable with the incoming resources
+given by their affine functions of $x$. At this station and each subsequent
+one, keep the charge $q$ as a variable. For arrival energy $S$, departure
+energy $S'$ and available overlap $h$, impose
+\[
+ 0\leq q\leq B-S,\qquad S'=S+q,\qquad
+ \tau\geq 0,\qquad \tau\geq \rho q-h .
+\]
+Use $\tau$ as the additional time in Table~\ref{tab:ref_charging}.
+Each continuation fixes one activity sequence and the interruptions used
+for charging. On each leg, branch on reaching the next node, taking a break
+or taking a daily rest. The nonnegative driving durations between these
+events must sum to the leg duration. Overlap requires an eligible interruption
+at the station with no intervening driving, service or charging. Enforce the
+physical resource updates and limits at every activity. These are linear
+constraints for the chosen sequence. In particular, the constraints on $x$
+survive subsequent charging decisions and resource resets.
+
+At an intermediate step, a linear program can check feasibility and bound
+completion time by minimizing current route time plus remaining driving
+and service. Each successor inherits all constraints on the decisions.
+Fixing even one minimizer at this stage could eliminate the optimum.
+At the destination, minimize route time and use the resulting $x$ to
+recover the preceding schedule by ordinary traceback. The first ordinary
+destination provides an upper bound until all deferred continuations
+have been processed or ruled out by their lower bounds.
+
+\begin{proposition}[Exactness with deferred selection]
+\label{prop:deferred-selection}
+Under the other assumptions of Theorem~\ref{thm:functional-exact}, the
+modified algorithm is exact without~\eqref{eq:station-gap}. The result also
+holds when daily-rest charging is disabled if such rests provide no overlap
+and an interruption immediately after charging remains available.
+\end{proposition}
+
+\begin{proof}
+The ordinary driving, dominance and compatible charging arguments in
+Theorem~\ref{thm:functional-exact} apply up to the first incompatible
+interval. With daily-rest charging disabled, a zero driving duration after
+charging allows an immediate rest without moving it before the charge.
+
+For any $x$ satisfying~\eqref{eq:local-postponement}, the two left-hand sides
+are precisely the driving and elapsed time needed to reach the station after
+removing the $m$ breaks. Both quantities increase along the way, so the
+intermediate limits hold as well. Taking one break at the station leaves
+daily driving and energy unchanged, saves $(m-1)\tbr$ in route time and daily
+elapsed time, and resets both break resources. The ordinary extensions
+represent this continuation by the argument of
+Proposition~\ref{prop:charging-coverage}, applied at this $x$.
+
+For every other $x$, any feasible continuation supplies a feasible point of
+the linear program for its activity sequence. Conversely, reducing each
+$\tau$ to $\max\{0,\rho q-h\}$ preserves energy and can only reduce time
+and non-reset elapsed resources. There are no customer time windows.
+Thus an optimal point gives a feasible schedule of the same duration.
+The finite horizon and positive minimum interruption durations bound the
+number of interruptions, so only finitely many sequences arise. Comparing
+the ordinary destination labels with all deferred continuations that can
+improve the incumbent therefore gives an optimum, or establishes infeasibility
+if none is feasible.
+\end{proof}
+
+% Optional numerical illustration. All times in this paragraph are in minutes.
+\paragraph{Example.}
+Consider an arrival interval $[370,405]$~kWh at station~B and denote the
+departure energy by $y$. Reaching station~C requires $385$~kWh and $231$
+driving minutes. At~B, the driver has $237$ minutes left before the
+elapsed-time limit for a break. Charging at $100$~kW takes $0.6(y-x)$
+minutes. To take the next break at~C, we require
+\[
+ y\geq385,\qquad 237-0.6(y-x)\geq231 .
+\]
+Hence $x\geq375$. On this label, each additional kWh carried into~B
+moves the preceding daily rest $0.6$ driving minutes earlier. The driver
+has $282-0.6(x-370)$ daily driving minutes left at~B. Finishing the route
+without another daily rest requires $279$ driving minutes, giving
+$x\leq375$. Together the constraints force $x=375$ and $y=385$.
+The algorithm recovers the $10$~kWh charge at~B without specifying either
+energy level in advance.

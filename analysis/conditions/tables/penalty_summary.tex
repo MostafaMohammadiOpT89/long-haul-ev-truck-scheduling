@@ -1,25 +1,21 @@
 \begin{table}[htbp]
     \centering
-    \caption{Base-case sources of additional route time relative to diesel, by route class.}
+    \caption{Sources of additional route time relative to diesel. Percentages in parentheses give each source's share of the row total.}
     \label{tab:penalty_summary}
     \small
-    \setlength{\tabcolsep}{4pt}
-    \begin{tabular}{@{}lrrrrrr@{}}
-    \toprule
-    Route class & $n$ & \multicolumn{2}{c}{Instances with} & \multicolumn{3}{c}{Mean additional time (min)} \\
-    \cmidrule(lr){3-4}\cmidrule(l){5-7}
-     & & No penalty & Extra breaks & Charging & Breaks & Total \\
-    \midrule
-    Short & 13 & 8 & 5 & 0.0 & 24.2 & 24.2 \\
-    Medium & 15 & 3 & 12 & 5.4 & 45.0 & 50.4 \\
-    Long & 15 & 0 & 15 & 1.0 & 144.0 & 145.0 \\
-    \midrule
-    \textbf{All instances} & \textbf{43} & \textbf{11} & \textbf{32} & \textbf{2.2} & \textbf{73.3} & \textbf{75.5} \\
-    \bottomrule
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lcrrr@{}}
+        \toprule
+        \multirow{2}{*}{Route class} & \multirow{2}{*}{\shortstack{Instances with\\extra breaks}}
+        & \multicolumn{3}{c}{Mean additional time (min)} \\
+        \cmidrule(l){3-5}
+        & & Uncovered charging & Extra breaks & Total \\
+        \midrule
+        Short & 5/13 & 0.0 (0\%) & 20.8 (100\%) & 20.8 \\
+        Medium & 11/15 & 0.0 (0\%) & 45.0 (100\%) & 45.0 \\
+        Long & 15/15 & 3.0 (2\%) & 138.0 (98\%) & 141.0 \\
+        \midrule
+        All instances & 31/43 & 1.0 (1\%) & 70.1 (99\%) & 71.2 \\
+        \bottomrule
     \end{tabular}
-    \par\smallskip
-    \begin{minipage}{\linewidth}\footnotesize
-    Charging denotes time spent charging outside breaks and daily rests; Breaks denotes additional break time relative to diesel. Their sum equals the total penalty. Driving, customer-service, and daily-rest durations are identical within each pair.
-    Means include zero penalties and weight instances equally. Extra breaks counts instances with at least one additional break, including those that also incur uncovered charging time.
-    \end{minipage}
 \end{table}

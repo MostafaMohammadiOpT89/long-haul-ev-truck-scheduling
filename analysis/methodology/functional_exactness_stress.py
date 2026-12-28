@@ -10,6 +10,7 @@ import json
 import random
 
 from experiments.results import validate_result, write_json
+from main_parameter_settings import SPEED_KMH
 from policies.labeling.functional.network import Node, Route
 from policies.labeling.exact import solver as exact
 from policies.labeling.exact.schedule import reconstruct as exact_reconstruct
@@ -36,7 +37,7 @@ def generated_case(rng, index, boundary=False):
         if not all(g["sufficient"] for g in gaps):
             continue
         consumption = rng.choice((.8, 1.49, 2.))
-        energy_per_hour = 60 * consumption
+        energy_per_hour = SPEED_KMH * consumption
         maximum_gap = max(float(F(g["driving"])) for g in gaps)
         capacity = round(energy_per_hour * (maximum_gap + rng.choice((.1, .5, 1., 2., 3.))), 4)
         if capacity >= energy_per_hour * sum(legs):
@@ -60,7 +61,7 @@ def compare(case, limit, mode="relocate"):
     record["nodes"] = [dict(name=n.name, station=n.station, service=n.service) for n in route.nodes]
     record["driving"] = list(route.driving)
     functional = AuditedSolver(route, case["capacity"], case["power"], case["consumption"],
-                               charging_fallback="stop", conflict_handling=mode, gaps=case["gaps"], check_invariants=True)
+                               conflict_handling=mode, gaps=case["gaps"], check_invariants=True)
     best, complete, seconds = functional.solve(limit)
     record.update(functional_complete=complete, functional_seconds=seconds,
                   discarded_conflicts=len(functional.conflicts), functional_duration=None,

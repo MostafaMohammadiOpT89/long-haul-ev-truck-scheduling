@@ -5,13 +5,12 @@ from unittest.mock import patch
 
 import pytest
 
-from common.paths import BENCHMARK
+from analysis.methodology.arrival_examples import recorded_nodes, recorded_route
 from experiments.results import validate_labeling_clocks
 from analysis.methodology.functional_exactness_audit import (
-    AuditedSolver, exact_route_data, station_gaps, stop_bound, reconstruct_with_relocations,
+    AuditedSolver, station_gaps, stop_bound, reconstruct_with_relocations,
 )
 from analysis.methodology.rational_schedule_certificate import fixed_pattern_problem
-from policies.labeling.functional.network import load_route
 from policies.labeling.functional.resources import ZERO
 
 
@@ -54,9 +53,9 @@ def test_exact_ceil_does_not_hide_an_extra_required_daily_rest():
 
 def make_solver():
     name = "short_cl3_cu5_Balanced"
-    path = BENCHMARK / name / (name + ".txt")
-    nodes, _ = exact_route_data(path, 60)
-    return AuditedSolver(load_route(path, 60), 500, 350, 1.49, charging_fallback="stop",
+    route = recorded_route(name)
+    nodes = recorded_nodes(route)
+    return AuditedSolver(route, 500, 350, 1.49,
                          conflict_handling="relocate", gaps=station_gaps(nodes), check_invariants=True)
 
 
@@ -78,7 +77,6 @@ def conflicting_prefix():
     solver = make_solver()
     best, complete, _ = solver.solve(15)
     assert complete and best is not None and solver.exchanges
-    assert solver.fallback_count == 0
     assert solver.invariant_checks > 0
     return solver.exchanges[0]
 

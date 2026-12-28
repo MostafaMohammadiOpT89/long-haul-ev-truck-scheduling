@@ -89,10 +89,35 @@ def write_base_table(summary, folder):
     (folder / "base_case.tex").write_text("\n".join(lines), encoding="utf-8")
 
 
+def write_sensitivity_table(overall, folder):
+    labels = ["Battery capacity", "Charging power", "Station spacing", "Consumption"]
+    lines = [r"\begin{table}[htbp]\centering",
+             r"\caption{Sensitivity results across all 43 routes. Mean penalties are relative to diesel. Bold levels indicate the base case.}",
+             r"\label{tab:sensitivity_summary}", r"\small",
+             r"\begin{tabular}{@{}llrrr@{}}\toprule",
+             r"Parameter & Level & Mean penalty (\%) & Mean extra time (min) & Ties with diesel \\",
+             r"\midrule"]
+    for index, (key, label, unit, base) in enumerate(zip(PARAMETERS, labels, UNITS, BASE)):
+        if index:
+            lines.append(r"\addlinespace")
+        rows = overall.loc[overall.parameter.eq(key)].sort_values("level")
+        for j, row in enumerate(rows.itertuples()):
+            name = f"{label} ({unit})" if j == 0 else ""
+            level = f"{row.level:g}"
+            if row.level == base:
+                level = rf"\textbf{{{level}}}"
+            lines.append(" & ".join([name, level, f"{row.mean_gap_pct:.2f}",
+                                     f"{row.mean_gap_minutes:.1f}", str(row.zero_gap)]) + r" \\")
+    lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table}", ""])
+    (folder / "sensitivity_summary.tex").write_text("\n".join(lines), encoding="utf-8")
+
+
 def main():
     TABLE.mkdir(parents=True, exist_ok=True)
     ev, base = load_pairs()
-    frames, cohorts, _ = matched_slices(ev)
+    frames, cohorts, overall = matched_slices(ev)
+    overall.to_csv(TABLE / "sensitivity_overall.csv", index=False)
+    write_sensitivity_table(overall, TABLE)
     stats = class_statistics(frames)
     summary = pd.DataFrame([dict(route_class=c, **summarize(base if c == "all" else base[base.route_class.eq(c)]))
                             for c in [*CLASSES, "all"]])
@@ -100,6 +125,13 @@ def main():
     summary.to_csv(TABLE / "base_case.csv", index=False)
     write_base_table(summary, TABLE)
     stats.to_csv(TABLE / "sensitivity.csv", index=False)
+    audit = OUT / "audit.json"
+    coverage = TABLE / "coverage.json"
+    if coverage.is_file():
+        import json
+        info = json.loads(coverage.read_text(encoding="utf-8"))
+        info["sensitivity_y_limits"] = [0, shared_limit(stats)]
+        audit.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     base.to_csv(TABLE / "base_pairs.csv", index=False)
     pd.concat([f.assign(varied_parameter=p) for p, f in frames.items()]).to_csv(TABLE / "sensitivity_pairs.csv", index=False)
     pd.DataFrame([dict(parameter=p, instance_id=i) for p, c in cohorts.items() for i in c["instance_ids"]]).to_csv(TABLE / "matched_instances.csv", index=False)

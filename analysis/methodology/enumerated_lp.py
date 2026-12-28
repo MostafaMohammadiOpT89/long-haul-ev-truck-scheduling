@@ -4,7 +4,7 @@ Enumerate every possible number/order of breaks on each leg, then optimize all
 break positions and charging quantities in a whole-route LP. No labels, convex
 hulls, dominance tests or production lower bounds are used. An independently
 validated upper bound limits the number of breaks. Restricted to positive legs
-and an interruption budget below 11 hours, which excludes daily rests by cost.
+and an interruption budget shorter than a daily rest, which excludes daily rests by cost.
 This deliberately small oracle is a development check, not a production runner.
 """
 import itertools
@@ -12,6 +12,8 @@ import math
 
 import numpy as np
 from scipy.optimize import linprog
+
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, SPEED_KMH, TIME_LIMITS
 
 
 def compositions(total, count):
@@ -26,9 +28,9 @@ def compositions(total, count):
 def solve(route, capacity, power, consumption, upper_bound):
     base = sum(route.driving) + sum(n.service for n in route.nodes[1:])
     budget = upper_bound - base
-    if budget >= 11 - 1e-7 or min(route.driving) <= 0:
-        raise ValueError("Oracle needs positive legs and an interruption budget below 11 hours")
-    maximum = max(0, math.floor((budget + 1e-7) / .75))
+    if budget >= MIN_REST_HOURS - 1e-7 or min(route.driving) <= 0:
+        raise ValueError("Oracle needs positive legs and an interruption budget shorter than a daily rest")
+    maximum = max(0, math.floor((budget + 1e-7) / MIN_BREAK_HOURS))
     station_indices = [i for i, node in enumerate(route.nodes) if node.station]
     best, solved = math.inf, 0
     for count in range(maximum + 1):
@@ -51,7 +53,7 @@ def solve(route, capacity, power, consumption, upper_bound):
                     rhs.append(bound - expression[-1])
 
                 def check():
-                    for expression, limit in zip(clocks, (168., 9., 4.5, 13., 6.)):
+                    for expression, limit in zip(clocks, TIME_LIMITS):
                         leq(expression, limit)
                     leq(soc, capacity)
                     leq(-soc, 0.)
@@ -62,7 +64,7 @@ def solve(route, capacity, power, consumption, upper_bound):
                         energy, extra = charge_index[leg], charge_index[leg] + 1
                         charging = np.zeros(variables + 1)
                         charging[energy], charging[extra] = 1 / power, -1
-                        leq(charging, .75 if context[leg] else 0.)
+                        leq(charging, MIN_BREAK_HOURS if context[leg] else 0.)
                         soc[energy] += 1
                         clocks[[0, 3, 4], extra] += 1
                         if context[leg]:
@@ -72,14 +74,14 @@ def solve(route, capacity, power, consumption, upper_bound):
                     for segment in range(breaks + 1):
                         leg_sum[variable] = 1.
                         clocks[:, variable] += 1.
-                        soc[variable] -= 60 * consumption
+                        soc[variable] -= SPEED_KMH * consumption
                         if segment == breaks and context.get(leg + 1):
                             bounds[variable] = (0., 0.)  # break at the station
                         check()
                         variable += 1
                         if segment < breaks:
-                            clocks[0, -1] += .75
-                            clocks[3, -1] += .75
+                            clocks[0, -1] += MIN_BREAK_HOURS
+                            clocks[3, -1] += MIN_BREAK_HOURS
                             clocks[[2, 4]] = 0.
                             check()
                     equalities.append(leg_sum)

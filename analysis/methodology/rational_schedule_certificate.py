@@ -17,8 +17,11 @@ import json
 from pathlib import Path
 
 from common.paths import BENCHMARK
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, SPEED_KMH, TIME_LIMITS
 from experiments.results import write_json
-from .functional_exactness_audit import SOURCE, DESTINATION, exact_route_data, fraction, stop_bound, verify_input_hashes
+from .functional_exactness_audit import (
+    SOURCE, DESTINATION, base_results, exact_route_data, fraction, stop_bound, verify_input_hashes,
+)
 
 
 @dataclass
@@ -163,7 +166,7 @@ def fixed_pattern_problem(nodes, pattern, capacity, power, consumption, duration
     services, index = [], 0
 
     def check(tag):
-        for resource, limit in zip(clocks, (168, 9, F('4.5'), 13, 6)):
+        for resource, limit in zip(clocks, map(fraction, TIME_LIMITS)):
             problem.leq(resource, limit, f"{tag}:clock<={limit}")
         problem.leq(soc, b, f"{tag}:SOC<=capacity")
         problem.leq(soc * -1, 0, f"{tag}:SOC>=0")
@@ -182,7 +185,7 @@ def fixed_pattern_problem(nodes, pattern, capacity, power, consumption, duration
             variable = problem.variable(f"{tag}:drive_hours")
             clocks = [clock + variable for clock in clocks]
             driven = driven + variable
-            soc = soc + variable * (-60 * e)
+            soc = soc + variable * (-fraction(SPEED_KMH) * e)
         elif kind.startswith("service@"):
             name = kind.removeprefix("service@")
             node = lookup[name]
@@ -191,7 +194,7 @@ def fixed_pattern_problem(nodes, pattern, capacity, power, consumption, duration
             for resource in (0, 3, 4):
                 clocks[resource] = clocks[resource] + node["service"]
         elif kind in {"break", "rest"}:
-            minimum = F('.75') if kind == "break" else F(11)
+            minimum = fraction(MIN_BREAK_HOURS if kind == "break" else MIN_REST_HOURS)
             duration_here = zero + minimum
             following = pattern[index + 1] if index + 1 < len(pattern) else {}
             if following.get("type") == "charge" and following.get("sync_window_type") == kind:
@@ -244,7 +247,7 @@ def make_certificate(row):
     point = problem.propose()
     return dict(version=1, instance_id=row["instance_id"],
                 proof_kind="exact_rational_feasible_schedule_attains_stop_bound",
-                configuration={key: row[key] for key in ("method", "battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km", "rest_charge_sync")},
+                configuration={key: row[key] for key in ("method", "battery_kwh", "charging_power_kw", "station_spacing_km", "station_placement", "consumption_kwh_per_km", "rest_charge_sync")},
                 input_sha256=row["input_sha256"], input_matches=matches, lower_bound=bound.record(),
                 activity_pattern=activity_pattern(row),
                 variables=[dict(name=name, value=str(value)) for name, value in zip(problem.names, point)],
@@ -279,7 +282,7 @@ def main():
             duration = verify_certificate(certificate)
             print(path.stem, "EXACTLY VERIFIED", float(duration), flush=True)
         return
-    rows = [r for r in json.loads(args.source.read_text(encoding="utf-8")) if r["labeling_algorithm"] == "functional"]
+    rows = base_results(args.source)
     for row in rows:
         problem, bound, _ = prepare(row)
         if abs(float(bound.hours) - row["total_route_time_hours"]) > 1e-6:

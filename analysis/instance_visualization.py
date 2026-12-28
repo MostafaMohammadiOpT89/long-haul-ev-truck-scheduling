@@ -13,12 +13,14 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator, StrMethodFormatter
 
 from common.paths import BENCHMARK, ROOT as REPO_ROOT
+from common.route import load_stops
 from analysis.paper_figures.paths import FIGURES
+from main_parameter_settings import BASE_SCENARIO
 
 ROOT = BENCHMARK
 PAPER_MEMBERS = REPO_ROOT / "instances/PAPER_INSTANCE_SET_43.txt"
 REPRESENTATIVE = ("short_cl2_cu3_Balanced", "med_cl3_cu13_Balanced", "med_cl3_cu13_Unbalanced")
-CS_INTERVAL_KM = 60.0
+CS_INTERVAL_KM = BASE_SCENARIO["station_spacing_km"]
 ROUTE_COLOR = "#59636B"
 
 
@@ -30,73 +32,16 @@ class NodeKind(Enum):
 
 
 @dataclass
-class Row:
-    node: str
-    position_km: float | None
-    cluster_idx: int | None
-    cluster_center_km: float | None
-
-
-@dataclass
 class SeqNode:
     kind: NodeKind
     name: str
     cluster_idx: int | None = None
-    cust_index: int | None = None
-
 
 
 ROUTE_Y = 0.0
 LABEL_Y_OFFSET_PT = 15
 CLUSTER_LABEL_Y = 0.19
 CAPTION_Y = -0.085
-
-
-def _f(s: str) -> float | None:
-    s = (s or "").strip()
-    if not s:
-        return None
-    return float(s)
-
-
-def _i(s: str) -> int | None:
-    s = (s or "").strip()
-    if not s:
-        return None
-    return int(float(s))
-
-
-def read_diagnostics(path: Path) -> list[Row]:
-    rows: list[Row] = []
-    with path.open(encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        for d in reader:
-            node = (d.get("Node") or "").strip()
-            rows.append(
-                Row(
-                    node=node,
-                    position_km=_f(d.get("PositionKm", "")),
-                    cluster_idx=_i(d.get("ClusterIdx", "")),
-                    cluster_center_km=_f(d.get("ClusterCenterKm", "")),
-                )
-            )
-    return rows
-
-
-def read_distance_matrix(path: Path) -> tuple[list[str], dict[tuple[str, str], float]]:
-    with path.open(encoding="utf-8", newline="") as f:
-        reader = csv.reader(f)
-        header = next(reader)
-        labels = [h.strip() for h in header[1:] if h.strip()]
-        dist: dict[tuple[str, str], float] = {}
-        for row in reader:
-            if not row:
-                continue
-            src = row[0].strip()
-            for j, val in enumerate(row[1 : 1 + len(labels)]):
-                if val.strip():
-                    dist[(src, labels[j])] = float(val)
-    return labels, dist
 
 
 def setup_pub_style() -> None:
@@ -144,76 +89,22 @@ def cluster_color(k: int) -> str:
     return COLORS[k % len(COLORS)]
 
 
-def leg_distance(dist: dict[tuple[str, str], float], a: str, b: str) -> float:
-    if (a, b) in dist:
-        return dist[(a, b)]
-    if (b, a) in dist:
-        return dist[(b, a)]
-    raise KeyError(f"No distance between {a!r} and {b!r}")
-
-
-def build_sequence(rows: list[Row], dist: dict[tuple[str, str], float]) -> tuple[list[SeqNode], list[float]]:
-    customers = [
-        r
-        for r in rows
-        if r.node.startswith("Cust") and r.position_km is not None and r.cluster_idx is not None and r.cluster_idx >= 0
-    ]
-    if not customers:
-        raise ValueError("No customer rows in diagnostics")
-
-    sequence: list[SeqNode] = [SeqNode(NodeKind.ORIGIN, "Origin")]
-    leg_lengths: list[float] = []
-    station_counter = 1
-    distance_travelled = 0.0
-    next_station_km = CS_INTERVAL_KM
-
-    major_nodes = ["Origin"] + [r.node for r in customers] + ["Destination"]
-    for i in range(len(major_nodes) - 1):
-        a_name = major_nodes[i]
-        b_name = major_nodes[i + 1]
-        leg_km = leg_distance(dist, a_name, b_name)
-
-        leg_end_km = distance_travelled + leg_km
-        # Charging stations follow one continuous corridor grid.  Do not restart
-        # or redistribute the spacing at customer boundaries.
-        offsets: list[float] = []
-        while next_station_km < leg_end_km - 1e-9:
-            if next_station_km > distance_travelled + 1e-9:
-                offsets.append(next_station_km - distance_travelled)
-            next_station_km += CS_INTERVAL_KM
-
-        consumed = 0.0
-        for off in offsets:
-            leg_lengths.append(off - consumed)
-            sequence.append(SeqNode(NodeKind.STATION, f"s{station_counter}"))
-            station_counter += 1
-            consumed = off
-        leg_lengths.append(leg_km - consumed)
-        distance_travelled = leg_end_km
-
-        if b_name == "Destination":
-            sequence.append(SeqNode(NodeKind.DESTINATION, "Destination"))
-        else:
-            cust_num = int(b_name.replace("Cust", ""))
-            cust_row = customers[cust_num - 1]
-            sequence.append(
-                SeqNode(
-                    NodeKind.CUSTOMER,
-                    b_name,
-                    cluster_idx=cust_row.cluster_idx,
-                    cust_index=cust_num,
-                )
-            )
-
-    return sequence, leg_lengths
-
-
 def load_route(instance_id: str) -> tuple[list[SeqNode], list[float]]:
+    """Plot the stops used for scheduling. Diagnostics only supply cluster colours."""
     folder = ROOT / instance_id
-    rows = read_diagnostics(folder / f"{instance_id}_Diagnostics.csv")
-    _, distances = read_distance_matrix(folder / f"{instance_id}_DistanceMatrix.csv")
-    sequence, legs = build_sequence(rows, distances)
-    return sequence, linear_x_positions(legs)
+    stops = load_stops(folder / f"{instance_id}.txt", CS_INTERVAL_KM)
+    with (folder / f"{instance_id}_Diagnostics.csv").open(encoding="utf-8-sig", newline="") as f:
+        clusters = {row["Node"]: int(row["ClusterIdx"]) for row in csv.DictReader(f)
+                    if row["Node"].startswith("Cust")}
+    kinds = {"depot": NodeKind.ORIGIN, "cs": NodeKind.STATION,
+             "customer": NodeKind.CUSTOMER, "destination": NodeKind.DESTINATION}
+    sequence = []
+    for stop in stops:
+        kind = kinds[stop["kind"]]
+        name = stop.get("location", stop["name"])
+        cluster = clusters[name] if kind == NodeKind.CUSTOMER else None
+        sequence.append(SeqNode(kind, name, cluster))
+    return sequence, linear_x_positions([s["dist_from_prev"] for s in stops[1:]])
 
 
 def linear_x_positions(leg_lengths: list[float]) -> list[float]:

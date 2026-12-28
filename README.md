@@ -1,9 +1,41 @@
 # Long-haul electric truck scheduling
 
 One run combines **an instance, scenario settings and a method/charging policy**.
-The paper experiments use 43 stored instances. Parameters are defined in
-[main_parameter_settings.py](main_parameter_settings.py); experiment families and
-their paper order are defined in [define_experiments.py](define_experiments.py).
+The experiments use 43 stored instances. Edit the model and experiment settings
+in [main_parameter_settings.py](main_parameter_settings.py).
+
+| Setting | What it controls |
+|---|---|
+| `SPEED_KMH` | Travel speed used by the generator and both scheduling approaches. The stored matrices use 60 km/h. |
+| `MIN_BREAK_HOURS`, `MIN_REST_HOURS` | Minimum interruption durations shared by scheduling and validation. |
+| `TIME_LIMITS` | The four driver clock limits and the labeling horizon, in hours. |
+| `BASE_SCENARIO` | Battery capacity, charging power, station spacing, consumption, daily-rest charging and heuristic horizon. |
+| `SENSITIVITY_VALUES`, `SYNCHRONIZATION_HORIZONS_HOURS` | Values to vary across runs. |
+
+[define_experiments.py](define_experiments.py) combines these settings into jobs.
+New batches record the shared model assumptions in the manifest and result
+provenance. Changing speed requires matching travel-time and distance matrices.
+Changing driver rules also calls for rechecking the conditions used by the
+labeling algorithm.
+
+See the [documentation index](docs/README.md) for the algorithms, proofs,
+counterexamples and earlier validation studies.
+
+## Station placement
+
+[common/route.py](common/route.py) places stations at multiples of the spacing
+measured from the origin, strictly before the destination. With 60 km spacing,
+a 185 km route has stations at km 60, 120 and 180, regardless of customer
+locations. A station at a customer is visited before service. The experiment
+runner prepares the stops once per job. Direct policy calls use the same code.
+
+Regenerate plans with `define_experiments.py` and use a fresh batch directory.
+New jobs record `station_placement = fixed_from_origin` in their configuration
+and run ID. Older batches used per-leg placement and should be kept separate.
+For the optional exactness checks, the default input is the new batch
+`output/executions/grid_base/results.json`. The base rows can also be read
+from a full experiment batch by passing its results file to
+`python -m analysis.methodology.functional_exactness_audit --source`.
 
 ## Setup
 
@@ -25,16 +57,19 @@ Open [main.py](main.py), set `INSTANCE`, `METHOD` and `SCENARIO`, then select
 .\.venv\Scripts\python.exe main.py --instance short_cl1_cu2 --method partial
 ```
 
-Methods: `partial`, `full`, `heuristic_full`, `heuristic_overlap`, `diesel`.
-For labeling methods, choose `legacy` (default), `functional`, or `exact` with
-`LABELING_ALGORITHM` in [main_parameter_settings.py](main_parameter_settings.py)
-or `--labeling-algorithm exact`. The exact solver retains continuous charging
-choices and reports its optimality bound. `functional` uses the December 2026
-methodology. For the manuscript's partial-charging method with overnight charging,
-use `--labeling-algorithm functional --charging-fallback structural`; this checks
-the station-section conditions and uses the proved charging selection without sampling.
-Other functional modes retain their earlier behavior. See the [exact](docs/exact_labeling.md) and
-[functional](docs/functional_labeling.md) algorithm notes.
+The default is partial charging with charging during daily rests enabled.
+Use `--method full` to require a full battery whenever the truck charges.
+Use `--no-rest-charge-sync` to disable overnight charging with either policy.
+Charging during breaks stays available. Other methods include `diesel` and `heuristic_overlap`.
+
+The [functional labeling guide](policies/labeling/functional/README.md) explains partial
+labels, the activity network, resource extensions, traceback and result fields.
+The [driver heuristic guide](policies/heuristics/README.md) describes full
+and overlap-only charging and how to read a decision log.
+
+Choose `--labeling-algorithm exact` for the independent
+[continuous labeling algorithm](policies/labeling/exact/README.md). Regenerate plans that used
+the retired labeling implementations with `define_experiments.py`.
 Use `--help` for scenario overrides and execution options.
 
 ## Generate and run experiments
@@ -46,11 +81,12 @@ Generate the paper plan, then execute it with the batch runner:
 .\.venv\Scripts\python.exe run_experiments.py experiments/plans/paper.json --batch paper_01
 ```
 
-The first command saves **989 unique jobs** to `experiments/plans/paper.json`
-without running them. The second executes those jobs. Use `--families` and
+The first command saves **946 unique jobs** to `experiments/plans/paper.json`
+without running them. Shared jobs, including the one-hour overlap heuristic,
+run once per batch and keep all their family names. The second command executes the plan. Use `--families` and
 `--instances` when generating a smaller plan, and `--output` to name its JSON file.
 The runner supports `--workers`, `--time-limit` and `--shard`; see `--help` and
-[cluster instructions](docs/cluster/README_CLUSTER.md).
+[cluster instructions](cluster/README.md).
 `define_experiments.py` also accepts `--labeling-algorithm`; the saved plan fixes
 that choice for local and cluster execution.
 
@@ -77,4 +113,4 @@ To generate paper tables and figures from a complete paper batch:
 ```
 
 See [instances and generator](instances/README.md), [output folders](output/README.md),
-[result format](docs/result_files.md) and [analysis instructions](analysis/README.md).
+[result format](output/README.md#result-fields) and [analysis instructions](analysis/README.md).

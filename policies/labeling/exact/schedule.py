@@ -1,7 +1,7 @@
 """Recover one continuous decision sequence from convex predecessor witnesses."""
 import numpy as np
 
-from ..functional.resources import BREAK, REST, SPEED
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, SPEED_KMH
 from ..functional.schedule import validate_route_events
 from .solver import T, SOC, REM
 
@@ -27,7 +27,7 @@ def reconstruct(best, vertex, solver):
             if duration > 1e-9:
                 events.append(dict(type="drive", hours=duration))
         elif kind in {"break", "rest"}:
-            events.append(dict(type=kind, hours=BREAK if kind == "break" else REST))
+            events.append(dict(type=kind, hours=MIN_BREAK_HOURS if kind == "break" else MIN_REST_HOURS))
         elif kind == "visit" and action[1].service > 1e-9:
             events.append(dict(type="service@" + action[1].name, hours=action[1].service))
         elif kind == "charge":
@@ -49,7 +49,7 @@ def reconstruct(best, vertex, solver):
         hours, kind = item["hours"], item["type"]
         event = dict(type=kind, start_time=cursor, end_time=cursor + hours, duration_minutes=60 * hours)
         if kind == "drive":
-            event["distance_km"] = hours * SPEED
+            event["distance_km"] = hours * SPEED_KMH
             soc -= event["distance_km"] * solver.consumption
         elif kind == "charge":
             energy = item["energy"]

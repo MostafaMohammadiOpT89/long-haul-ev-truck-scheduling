@@ -1,15 +1,16 @@
-"""Route data and Figure 1 activity graph, without importing legacy REFs."""
-import csv
+"""Prescribed routes and their parameter-free activity networks."""
 import math
-import re
 from dataclasses import dataclass
+from typing import NamedTuple
 
-from common.instance_io import load_city_arcs
-from .resources import SPEED, LIMITS, DRIVE_B, ELAPSED_B
+from common.route import load_stops
+from main_parameter_settings import SPEED_KMH, TIME_LIMITS
 
 
 @dataclass(frozen=True, slots=True)
 class Node:
+    """One stop in route order. Service is measured in hours."""
+
     name: str
     station: bool = False
     service: float = 0.0
@@ -17,32 +18,58 @@ class Node:
 
 @dataclass(frozen=True, slots=True)
 class Route:
-    nodes: tuple
-    driving: tuple
+    """Driving time in hours from nodes[i] to nodes[i + 1] is driving[i]."""
+
+    nodes: tuple[Node, ...]
+    driving: tuple[float, ...]
 
     @property
     def activity_arcs(self):
-        arcs = []
-        for i, (start, end) in enumerate(zip(self.nodes, self.nodes[1:])):
-            fit, dull = f"fit_{i}", f"dull_{i}"
-            arcs.append((start.name, fit, "charge_start" if start.station else "start"))
-            if not start.station:
-                arcs.append((start.name, dull, "start"))
-            arcs.extend(((fit, dull, "drive"), (dull, fit, "break"),
-                         (dull, fit, "rest"), (fit, end.name, "visit"), (dull, end.name, "visit")))
-        return tuple(arcs)
+        """Readable (source, destination, activity) triples for inspecting a route."""
+        def name(position):
+            i, state = position
+            return self.nodes[i].name if state == "original" else f"{state}_{i}"
+
+        return tuple((name(source), name(arc.target), arc.activity)
+                     for source, arcs in activity_network(self).items() for arc in arcs)
+
+
+class ActivityArc(NamedTuple):
+    activity: str
+    target: tuple[int, str]
+
+
+def activity_network(route):
+    """Build the outgoing arcs at every route, fit and dull node.
+
+    A position is (route index, state). Fit and dull belong to the leg
+    leaving that index. A single arc represents every admissible duration
+    or charging amount. Its resource extension determines feasibility.
+    """
+    outgoing = {}
+    for i, origin in enumerate(route.nodes[:-1]):
+        fit, dull = (i, "fit"), (i, "dull")
+        destination = (i + 1, "original")
+        # The station arc first charges (possibly zero) and then starts the leg.
+        start = "charge_start" if origin.station else "start"
+        outgoing[i, "original"] = (ActivityArc(start, fit),)
+        outgoing[fit] = (ActivityArc("visit", destination), ActivityArc("drive", dull))
+        outgoing[dull] = (ActivityArc("visit", destination), ActivityArc("break", fit),
+                          ActivityArc("rest", fit))
+    outgoing[len(route.nodes) - 1, "original"] = ()
+    return outgoing
 
 
 def station_section_conditions(route):
     """Check driving and service bounds between consecutive charging stations.
 
-    The first arrival has fixed energy; the theorem needs no bound before the
-    first station or after the last. Stations count even when no energy is charged.
+    The first station has a fixed arrival energy and the destination has no
+    charging decision. Check consecutive stations even if a driver passes one.
     """
     if any(not math.isfinite(t) or t < 0 for t in (*route.driving, *(n.service for n in route.nodes))):
-        raise ValueError("The manuscript method requires finite, nonnegative driving and service times")
+        raise ValueError("Functional labeling requires finite, nonnegative driving and service times")
     if any(n.service != 0 for n in route.nodes if n.station):
-        raise ValueError("The manuscript method requires zero charging-station service time")
+        raise ValueError("Functional labeling requires zero charging-station service time")
     previous, driving, service, sections = None, [], [], []
     for i, node in enumerate(route.nodes):
         if i:
@@ -53,7 +80,8 @@ def station_section_conditions(route):
                 d, work = math.fsum(driving), math.fsum((*driving, *service))
                 sections.append(dict(start=previous, end=node.name, driving_hours=d,
                                      driving_and_service_hours=work,
-                                     satisfied=d <= LIMITS[DRIVE_B] and work <= LIMITS[ELAPSED_B]))
+                                     satisfied=d <= TIME_LIMITS.driving_since_break
+                                     and work <= TIME_LIMITS.elapsed_since_break))
             previous, driving, service = node.name, [], []
     return dict(satisfied=all(s["satisfied"] for s in sections), sections_checked=len(sections),
                 max_driving_hours=max((s["driving_hours"] for s in sections), default=0.0),
@@ -62,39 +90,12 @@ def station_section_conditions(route):
 
 
 def load_route(instance_path, spacing):
-    """Use the same frozen route and CS placement as the original implementation.
+    """Read a route for a standalone labeling run."""
+    return route_from_stops(load_stops(instance_path, spacing))
 
-    In particular, a leg with exactly one station places it at its midpoint.
-    Distances used for energy are driving time * 60, as in Table 3 and legacy.
-    Customer time windows are deliberately not propagated by this methodology.
-    """
-    cities, section = {}, None
-    with open(instance_path, newline="") as stream:
-        for row in csv.reader(stream):
-            if not row:
-                continue
-            if row[0].startswith("VehicleId"):
-                section = "vehicle"
-            elif row[0].startswith("NodeId"):
-                section = "nodes"
-            elif section == "vehicle" and not cities:
-                cities[row[0]] = (row[1], 0.0)
-            elif section == "nodes":
-                cities[row[0]] = (row[1], float(row[8]))
-    names = sorted(cities, key=lambda x: [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", x)])
-    if len(names) < 2:
-        raise ValueError("A route needs an origin and a destination")
-    matrices = load_city_arcs(instance_path)
-    nodes, driving = [Node(names[0])], []
-    for start, end in zip(names, names[1:]):
-        duration = float(matrices[cities[start][0]].times[cities[end][0]])
-        count = max(1, math.floor(duration * SPEED / spacing))
-        positions = [duration / 2] if count == 1 else [(i + 1) * spacing / SPEED for i in range(count)]
-        previous = 0.0
-        for i, position in enumerate(positions):
-            nodes.append(Node(f"CS_{start}_{end}_{i}", True))
-            driving.append(position - previous)
-            previous = position
-        nodes.append(Node(end, service=cities[end][1]))
-        driving.append(max(0.0, duration - previous))
-    return Route(tuple(nodes), tuple(driving))
+
+def route_from_stops(stops):
+    """Convert the shared route into activity nodes and driving hours."""
+    nodes = tuple(Node(s["name"], s["kind"] == "cs", s["service"]) for s in stops)
+    driving = tuple(s["dist_from_prev"] / SPEED_KMH for s in stops[1:])
+    return Route(nodes, driving)

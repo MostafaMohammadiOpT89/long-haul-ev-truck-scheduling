@@ -1,7 +1,9 @@
-"""Public exact solver, with an independently validated heuristic incumbent."""
+"""Public exact solver, with a validated functional warm start."""
 import time
 
-from ..functional.network import load_route
+from common.route import load_stops
+from ..functional.network import route_from_stops, station_section_conditions
+from main_parameter_settings import SPEED_KMH
 from ..functional.schedule import summarize, validate_route_events
 from .solver import Solver, T, SOC, OPT_TOL
 from .schedule import reconstruct
@@ -9,19 +11,23 @@ from .schedule import reconstruct
 
 def run_labeling_one(instance_name, instance_path, consumption, distance_per_cs,
                      battery_cap, charging_power, charging_policy="partial",
-                     rest_charge_sync=True, time_limit_seconds=None, *, warm_start=True):
+                     rest_charge_sync=True, time_limit_seconds=None, *, warm_start=True, stops=None):
     from experiments.results import validate_result
     started = time.perf_counter()
-    route = load_route(instance_path, distance_per_cs)
+    if stops is None:
+        stops = load_stops(instance_path, distance_per_cs)
+    route = route_from_stops(stops)
     config = dict(method=charging_policy, rest_charge_sync=rest_charge_sync, battery_kwh=battery_cap)
     incumbent = None
     warm_seconds = 0.
-    if warm_start:
+    needs_charge = battery_cap < sum(route.driving) * SPEED_KMH * consumption
+    if warm_start and needs_charge and (charging_policy != "partial" or not rest_charge_sync
+                                       or station_section_conditions(route)["satisfied"]):
         from ..functional.single_scenario_runner import run_labeling_one as functional
         warm_limit = 30. if time_limit_seconds is None else min(30., time_limit_seconds / 3)
         candidate = functional(instance_name, instance_path, consumption, distance_per_cs,
                                battery_cap, charging_power, charging_policy, rest_charge_sync,
-                               warm_limit, charging_fallback="sample")
+                               warm_limit, stops=stops)
         warm_seconds = time.perf_counter() - started
         if candidate.get("feasible") and validate_result(candidate, config):
             validate_route_events(candidate["activity_timeline"], route)
@@ -53,7 +59,7 @@ def run_labeling_one(instance_name, instance_path, consumption, distance_per_cs,
             if key not in result and key not in {"charging_fallback", "charging_fallback_used", "unsupported_charging_intervals"}:
                 result[key] = value
         result["activity_timeline"] = incumbent["activity_timeline"]
-        result.setdefault("solver_details", {})["incumbent_source"] = "functional_sample"
+        result.setdefault("solver_details", {})["incumbent_source"] = "functional"
     elif completed:
         result.update(termination_status="infeasible", solution_class="exact_infeasible",
                       reason_if_infeasible="no_feasible_path", total_route_time_hours=None, best_bound_hours=None)

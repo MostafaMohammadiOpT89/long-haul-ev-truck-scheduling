@@ -1,11 +1,11 @@
-"""Reproduce the fixed-route example in docs/three_point_charging_counterexample.md.
+"""Reproduce the fixed-route example in docs/counterexamples/three_point_charging_counterexample.md.
 
 Run from the repository root with python -m analysis.methodology.three_point_counterexample.
 """
 from experiments.results import validate_result
 from policies.labeling.exact import solver as exact
 from policies.labeling.exact.schedule import reconstruct as exact_schedule
-from policies.labeling.functional import solver as functional
+from analysis.methodology import archived_selection
 from policies.labeling.functional.network import Node, Route
 from policies.labeling.functional.schedule import reconstruct as functional_schedule
 
@@ -38,7 +38,7 @@ def compare(service_at_x, station_b_shift_hours=0.0):
     route = example_route(service_at_x, station_b_shift_hours)
     for mode in ("sample", "breakpoints"):
         print(f"Functional search ({mode})")
-        solver = functional.Solver(route, CAPACITY, POWER, CONSUMPTION, policy="partial",
+        solver = archived_selection.Solver(route, CAPACITY, POWER, CONSUMPTION, policy="partial",
                                    rest_sync=True, charging_fallback=mode)
         label, completed, _ = solver.solve()
         assert completed and label is not None

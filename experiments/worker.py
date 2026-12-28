@@ -1,8 +1,10 @@
 """Isolated solver process: one JSON job in, one result on stdout."""
 import argparse
 import json
+import time
 from pathlib import Path
 from common.paths import BENCHMARK
+from common.route import load_stops
 from experiments.schema import validate_job
 
 
@@ -13,21 +15,37 @@ def solve(job, time_limit=None):
     args = dict(instance_name=instance, instance_path=str(BENCHMARK / instance / (instance + ".txt")),
                 consumption=c["consumption_kwh_per_km"], distance_per_cs=c["station_spacing_km"],
                 battery_cap=c["battery_kwh"], charging_power=c["charging_power_kw"])
+    # Prepare once. Warm starts and any exact restart reuse these same stops.
+    args["stops"] = load_stops(args["instance_path"], args["distance_per_cs"])
     if c["method"].startswith("heuristic"):
         from policies.heuristics.driver import run_one
         result = run_one(**args, policy=c["method"].removeprefix("heuristic_"), t_sync=c["t_sync_hours"])
         result.update(termination_status="completed", timed_out=False, rest_charge_sync=True, cs_service_time_h=0.0)
     else:
-        algorithm = c.get("labeling_algorithm", "legacy")
-        if algorithm == "functional":
-            from policies.labeling.functional.single_scenario_runner import run_labeling_one
-            args["charging_fallback"] = c.get("charging_fallback", "stop")
-        elif algorithm == "exact":
+        args.update(charging_policy="full" if c["method"] == "full" else "partial",
+                    rest_charge_sync=c["rest_charge_sync"])
+        algorithm = c["labeling_algorithm"]
+        if algorithm == "exact":
             from policies.labeling.exact.single_scenario_runner import run_labeling_one
         else:
-            from policies.labeling.partial_recharge.single_scenario_runner import run_labeling_one
-        result = run_labeling_one(**args, charging_policy="full" if c["method"] == "full" else "partial",
-                                  rest_charge_sync=c["rest_charge_sync"], time_limit_seconds=time_limit)
+            from policies.labeling.functional.single_scenario_runner import run_labeling_one
+            if c["method"] == "diesel":
+                args["charging_policy"] = "diesel"
+        started = time.perf_counter()
+        result = run_labeling_one(**args, time_limit_seconds=time_limit)
+        if (c.get("charging_fallback") == "exact"
+                and result["termination_status"] == "unsupported_methodology"):
+            # Only comparison policies can restart from the origin when
+            # the functional charging rule reports an unsupported interval.
+            elapsed = time.perf_counter() - started
+            from policies.labeling.exact.single_scenario_runner import run_labeling_one as exact
+            remaining = None if time_limit is None else max(0., time_limit - (time.perf_counter() - started))
+            detail = result["solver_details"]["methodology_diagnostic"]
+            result = exact(**args, time_limit_seconds=remaining, warm_start=False)
+            result["computation_time_seconds"] += elapsed
+            result["charging_fallback_used"] = True
+            result["solver_details"].update(functional_seconds=elapsed, methodology_diagnostic=detail)
+        result["solver_used"] = result["labeling_algorithm"]
         result["labeling_algorithm"] = algorithm
     return result
 

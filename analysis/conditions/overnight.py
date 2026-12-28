@@ -23,7 +23,20 @@ def paired_results(base=None):
     columns = ['instance_id', 'makespan_hours', 'model_run_id', 'solver_algorithm', 'job_cs_service_time_h']
     pairs = base[[*columns, 'route_class', 'diesel_hours']].merge(
         disabled[columns], on='instance_id', suffixes=('_enabled', '_disabled'), validate='one_to_one')
-    require(pairs.solver_algorithm_enabled.eq(pairs.solver_algorithm_disabled).all(), 'Overnight comparison uses different algorithms')
+    # Both sides use partial charging. A rest-disabled run may require the
+    # continuous exact algorithm. Keep the actual solver names in the export.
+    if "labeling_algorithm" in raw:
+        enabled = raw[raw.model_run_id.isin(base.model_run_id)]
+        require(set(enabled.labeling_algorithm) == set(disabled.labeling_algorithm)
+                and enabled.labeling_algorithm.nunique() == 1, 'Different labeling settings')
+        for group in (enabled, disabled):
+            require(group.schedule_valid_reported.eq(True).all(), 'Unverified overnight schedule')
+            fallback = group[group.charging_fallback_used.eq(True)]
+            require(fallback.solver_used.eq('exact').all() and fallback.optimality_proven.eq(True).all(),
+                    'Unverified fallback during overnight comparison')
+    else:
+        require(pairs.solver_algorithm_enabled.eq(pairs.solver_algorithm_disabled).all(),
+                'Inconsistent overnight algorithms in archived data')
     require(pairs.job_cs_service_time_h_enabled.eq(pairs.job_cs_service_time_h_disabled).all(), 'Station-service settings differ')
     for mode in ['enabled', 'disabled']:
         pairs['penalty_minutes_' + mode] = 60 * (pairs['makespan_hours_' + mode] - pairs.diesel_hours)
@@ -62,7 +75,7 @@ def generate(base, out):
     pairs.to_csv(out / 'tables/overnight_pairs.csv', index=False)
     stats.to_csv(out / 'tables/overnight_summary.csv', index=False)
     lines = [r'\begin{table}[htbp]\centering',
-        r'\caption{Effect of disabling charging during daily rests. Penalties are relative to diesel; added time is disabled minus enabled.}',
+        r'\caption{Effect of disabling charging during daily rests. Penalties are relative to diesel. Added time is the increase when overnight charging is disabled.}',
         r'\label{tab:overnight_charging}', r'\small', r'\begin{tabular}{@{}lrrrr@{}}\toprule',
         r'Route class & $n$ & \multicolumn{2}{c}{Mean penalty (\%)} & Mean added time \\',
         r'\cmidrule(lr){3-4}', r' & & Enabled & Disabled & (min) \\', r'\midrule']

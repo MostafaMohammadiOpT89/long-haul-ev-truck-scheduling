@@ -6,12 +6,18 @@ import random
 from dataclasses import dataclass
 from typing import List, Tuple, Dict, Optional
 
+if __name__ == "__main__" and not __package__:
+    # Allow running this file directly as well as python -m instances.generator.
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from main_parameter_settings import SPEED_KMH
+
 
 # -----------------------------
 # Configuration and data models
 # -----------------------------
-
-SPEED_KMPH = 60.0  # keep consistent with network model
 
 
 @dataclass
@@ -669,7 +675,7 @@ def build_master_time_matrix(
     
     for i in range(n):
         for j in range(n):
-            matrix[i][j] = distance_matrix[i][j] / SPEED_KMPH
+            matrix[i][j] = distance_matrix[i][j] / SPEED_KMH
     
     return matrix
 
@@ -714,7 +720,7 @@ def generate_time_windows_and_service(
     # Compute travel-only arrival to each node as cumulative time
     travel_time_hours_prefix = [0.0]
     for d in seg_dists:
-        travel_time_hours_prefix.append(travel_time_hours_prefix[-1] + (d / SPEED_KMPH))
+        travel_time_hours_prefix.append(travel_time_hours_prefix[-1] + (d / SPEED_KMH))
 
     slack_lo, slack_hi = slack_minutes_by_class(route_class)
     st_lo_min, st_hi_min = service_time_minutes_by_customer_count(n_customers)
@@ -806,7 +812,7 @@ def generate_instance(spec: RouteSpec, out_root: str, rng: random.Random) -> str
 
     # 6) matrices
     dist_matrix = build_dense_pairwise_matrix_from_segments(node_names, seg_dists)
-    time_matrix = [[d / SPEED_KMPH for d in row] for row in dist_matrix]
+    time_matrix = [[d / SPEED_KMH for d in row] for row in dist_matrix]
 
     # 7) service times and time windows
     windows_service = generate_time_windows_and_service(

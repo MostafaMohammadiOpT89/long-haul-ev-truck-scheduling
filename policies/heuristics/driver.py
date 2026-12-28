@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
 """
-Driver-inspired sequential heuristic (TDSPEVRP, Partial Recharge codebase).
+Driver-inspired sequential heuristic for a prescribed route.
 
-Stand-alone, self-contained module. It reads the SAME instance files and matrices as the
-labeling algorithms (instances/<name>/<name>.txt plus
-<name>_DistanceMatrix.csv / <name>_TimeMatrix.csv, falling back to the master matrices),
-places charging stations (CS) along each arc exactly like network.py does, and then builds
-a feasible schedule sequentially along the prescribed route.
-
-Rules (see thesis section "Driver-inspired sequential heuristic"):
+Build a schedule in route order using the shared vehicle speed and driver
+limits. The heuristic chooses when to charge and take interruptions.
 
   1. Drive as far as possible.
      At a CS the vehicle continues without charging if the SOC suffices to reach the next
@@ -26,16 +21,11 @@ Rules (see thesis section "Driver-inspired sequential heuristic"):
      If an HoS limit becomes binding on the road (no CS reached in the preceding t_sync
      window) the required break / daily rest is taken at that point.
 
-Charging policies:
-  - "full":    charge to full capacity at every charging stop.
-  - "overlap": charge only during the concurrent break / rest; if that is not enough to
-               reach the next charging opportunity, extend charging only as required.
+Charge during the concurrent break or rest. If that is insufficient to
+reach the next charging opportunity, extend charging only as required.
 
-Two documented feasibility guards (not in the thesis text, but needed for a feasible schedule):
-  - A break that would leave no remaining daily elapsed window (elapsed_R + break >= 13 h)
-    is replaced by a daily rest (otherwise the rest would have to start right after the break).
-  - A break-synchronized charging stop whose extra charging time would exceed the remaining
-    daily elapsed window (13 h) is upgraded to a daily-rest-synchronized stop.
+If a break would exhaust the daily elapsed window, take a daily rest.
+Also check this window when charging extends a break.
 
 Everything the heuristic decides is written to `decision_log` so a schedule can be traced
 step by step. `validate_schedule()` replays an activity timeline and verifies all HoS and
@@ -46,152 +36,15 @@ Run experiments with python main.py --method heuristic_overlap.
 
 from __future__ import annotations
 
-import argparse
-import csv
-import json
-import math
 import os
 import time
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-# ---------------------------------------------------------------------------
-# HoS parameters (identical to network.py)
-# ---------------------------------------------------------------------------
-driving_speed = 60.0   # km/h
-maxElapsed_R = 13.0    # h elapsed since last daily rest
-maxElapsed_B = 6.0     # h elapsed since last break
-maxTimeDrive_B = 4.5   # h driving since last break
-maxTimeDrive_R = 9.0   # h driving since last daily rest
-minTimeBreak = 0.75    # h
-minTimeRest = 11.0     # h
+from common.route import build_stops, load_stops
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, SPEED_KMH, TIME_LIMITS
 
 EPS = 1e-9
-
-POLICIES = ("full", "overlap")
-
-# ---------------------------------------------------------------------------
-# Stand-alone configuration (base case of the paper; same as enhanced_main.py base scenario)
-# ---------------------------------------------------------------------------
-consumptionRates = [1.49]      # kWh/km
-distancesPerCS = [60]          # km
-batteryCaps = [750]            # kWh
-CPs = [350]                    # kW
-DRIVER_POLICIES = list(POLICIES)
-# t_sync in hours. None -> distance_per_cs / driving_speed (one CS spacing of driving).
-T_SYNC_HOURS: Optional[float] = None
-SPECIFIC_INSTANCES_TO_RUN: List[str] = []   # [] = all discovered instances
-
-
-# ===========================================================================
-# Instance reading (mirrors labeling instance loaders)
-# ===========================================================================
-def read_test_instance(filename: str) -> Tuple[Optional[dict], List[dict]]:
-    """Read an instance file (VehicleId / NodeId sections) -> (depot, nodes in route order)."""
-    nodes: List[dict] = []
-    depot: Optional[dict] = None
-    with open(filename, "r") as f:
-        reader = csv.reader(f)
-        section = None
-        first_vehicle_row = True
-        for row in reader:
-            if not row:
-                continue
-            if row[0].startswith("VehicleId"):
-                section = "vehicles"
-                continue
-            if row[0].startswith("NodeId"):
-                section = "nodes"
-                continue
-            if section == "vehicles" and first_vehicle_row:
-                vehicle_id, location, location_id = row
-                depot = {"id": vehicle_id, "location": location, "locationId": int(location_id)}
-                first_vehicle_row = False
-            elif section == "nodes":
-                node_id, location, location_id, start, end, _, _, _, service = row
-                nodes.append(
-                    {
-                        "id": node_id,
-                        "location": location,
-                        "locationId": int(location_id),
-                        "timeWindowStart": int(start),
-                        "timeWindowEnd": int(end),
-                        "serviceTime": float(service),
-                    }
-                )
-    return depot, nodes
-
-
-def load_instance_matrices(instance_path: str):
-    from common.instance_io import load_city_arcs
-    return load_city_arcs(instance_path)
-
-
-
-def create_simple_route(depot: dict, nodes: List[dict], city_arcs) -> List[dict]:
-    """Origin -> nodes in file order (last node is Destination). Distance = time * speed."""
-    route: List[dict] = []
-    current = depot
-    for node in nodes:
-        a, b = current["location"], node["location"]
-        distance = 0.0
-        if a in city_arcs and b in city_arcs[a].times:
-            distance = float(city_arcs[a].times[b]) * driving_speed
-        route.append(
-            {
-                "from": a,
-                "to": b,
-                "distance": distance,
-                "service_time": float(node.get("serviceTime", 0.0) or 0.0),
-            }
-        )
-        current = node
-    return route
-
-
-# ===========================================================================
-# Stop sequence: CS placement identical to network._generateCS
-# ===========================================================================
-def cs_positions_for_arc(distance_km: float, interval_km: float) -> List[float]:
-    """CS positions (km from arc start). >interval: at k*interval (k=1..floor); else one at the midpoint."""
-    d = float(distance_km or 0.0)
-    if d > interval_km:
-        n = int(math.floor(d / interval_km))
-        return [k * interval_km for k in range(1, n + 1)]
-    return [d / 2.0]
-
-
-def build_stops(route: List[dict], distance_per_cs: float) -> List[dict]:
-    """
-    Expand the city route into an ordered list of stops.
-    Each stop: kind in {depot, cs, customer, destination}, name, dist_from_prev (km), service (h).
-    """
-    if not route:
-        return []
-    stops: List[dict] = [{"kind": "depot", "name": route[0]["from"], "dist_from_prev": 0.0, "service": 0.0}]
-    n_arcs = len(route)
-    for i, seg in enumerate(route):
-        d = float(seg.get("distance", 0.0) or 0.0)
-        prev_pos = 0.0
-        for k, pos in enumerate(cs_positions_for_arc(d, distance_per_cs)):
-            stops.append(
-                {
-                    "kind": "cs",
-                    "name": f"CS_{seg['from']}_{seg['to']}_{k}",
-                    "dist_from_prev": max(0.0, pos - prev_pos),
-                    "service": 0.0,
-                }
-            )
-            prev_pos = pos
-        stops.append(
-            {
-                "kind": "destination" if i == n_arcs - 1 else "customer",
-                "name": seg["to"],
-                "dist_from_prev": max(0.0, d - prev_pos),
-                "service": float(seg.get("service_time", 0.0) or 0.0),
-            }
-        )
-    return stops
+POLICIES = ("overlap",)
 
 
 def energy_to_next_opportunity(stops: List[dict], idx: int, consumption: float) -> float:
@@ -234,10 +87,10 @@ class _Schedule:
 
     # --- HoS helpers -------------------------------------------------------
     def time_to_break(self) -> float:
-        return max(0.0, min(maxTimeDrive_B - self.drive_B, maxElapsed_B - self.elapsed_B))
+        return max(0.0, min(TIME_LIMITS.driving_since_break - self.drive_B, TIME_LIMITS.elapsed_since_break - self.elapsed_B))
 
     def time_to_rest(self) -> float:
-        return max(0.0, min(maxTimeDrive_R - self.drive_R, maxElapsed_R - self.elapsed_R))
+        return max(0.0, min(TIME_LIMITS.driving_since_rest - self.drive_R, TIME_LIMITS.elapsed_since_rest - self.elapsed_R))
 
     def _fmt_state(self) -> str:
         return (
@@ -260,18 +113,18 @@ class _Schedule:
     def drive(self, hours: float, location: str) -> None:
         if hours <= EPS:
             return
-        self._event("drive", self.t, hours, distance_km=hours * driving_speed)
+        self._event("drive", self.t, hours, distance_km=hours * SPEED_KMH)
         self.activity_list.append(f"drive: {hours}")
         self.t += hours
         self.drive_B += hours
         self.drive_R += hours
         self.elapsed_B += hours
         self.elapsed_R += hours
-        self.soc -= hours * driving_speed * self.cons
+        self.soc -= hours * SPEED_KMH * self.cons
 
     def interruption(self, kind: str, location: str) -> float:
         """Take a break or a daily rest (no charging). Returns its duration (h)."""
-        dur = minTimeRest if kind == "rest" else minTimeBreak
+        dur = MIN_REST_HOURS if kind == "rest" else MIN_BREAK_HOURS
         self._event(kind, self.t, dur, location=location)
         self.activity_list.append(f"{kind}: {dur}")
         self.t += dur
@@ -289,20 +142,20 @@ class _Schedule:
         Interruption `kind` (break / rest) at a CS, with charging running concurrently from
         the moment of arrival. Charging beyond the interruption counts as elapsed (not driving) time.
         """
-        dur = minTimeRest if kind == "rest" else minTimeBreak
+        dur = MIN_REST_HOURS if kind == "rest" else MIN_BREAK_HOURS
         energy = max(0.0, min(self.cap, target_soc) - self.soc)
         charge_time = energy / self.cp if self.cp > 0 else 0.0
         extra = max(0.0, charge_time - dur)
 
         # Guard: extra charging after a break must not exceed the remaining daily elapsed window.
-        if kind == "break" and (self.elapsed_R + dur + extra) > maxElapsed_R + EPS:
+        if kind == "break" and (self.elapsed_R + dur + extra) > TIME_LIMITS.elapsed_since_rest + EPS:
             self.log.append(
                 f"    guard: break + {extra:.2f}h extra charging would exceed the daily elapsed window "
                 f"(eR={self.elapsed_R:.2f}) -> upgraded to daily rest"
             )
             self.counters["guard_break_to_rest"] += 1
             kind = "rest"
-            dur = minTimeRest
+            dur = MIN_REST_HOURS
             extra = max(0.0, charge_time - dur)
 
         t0 = self.t
@@ -353,7 +206,7 @@ def _road_interruption_kind(s: _Schedule) -> str:
     """Rule 4 on the road: rest if the rest limit binds (or a break would leave no daily window)."""
     if s.time_to_rest() <= EPS:
         return "rest"
-    if s.elapsed_R + minTimeBreak >= maxElapsed_R - EPS:
+    if s.elapsed_R + MIN_BREAK_HOURS >= TIME_LIMITS.elapsed_since_rest - EPS:
         s.counters["guard_break_to_rest"] += 1
         s.log.append("    guard: a break would leave no daily elapsed window -> daily rest instead")
         return "rest"
@@ -366,21 +219,27 @@ def driver_heuristic(
     battery_capacity: float,
     charging_power: float,
     distance_per_cs: float,
-    policy: str = "full",
+    policy: str = "overlap",
     t_sync: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Build the schedule. Returns a dict with total_time (h), counts, activity_timeline, activity_list,
     decision_log, feasibility and computation_time (s). Distances in km, times in hours.
     """
+    return schedule_stops(build_stops(route, distance_per_cs), consumption_rate, battery_capacity,
+                          charging_power, distance_per_cs, policy, t_sync)
+
+
+def schedule_stops(stops, consumption_rate, battery_capacity, charging_power,
+                   distance_per_cs, policy, t_sync):
+    """Apply the driver rules to the same prepared stops used for labeling."""
     if policy not in POLICIES:
         raise ValueError(f"policy must be one of {POLICIES}, got {policy!r}")
     t_start = time.time()
     if t_sync is None:
-        t_sync = float(distance_per_cs) / driving_speed
+        t_sync = float(distance_per_cs) / SPEED_KMH
     t_sync = float(t_sync)
 
-    stops = build_stops(route, distance_per_cs)
     s = _Schedule(battery_capacity, charging_power, consumption_rate)
     feasible = True
     reason_if_infeasible: Optional[str] = None
@@ -403,7 +262,7 @@ def driver_heuristic(
         if not feasible:
             break
         stop = stops[idx]
-        leg_h = stop["dist_from_prev"] / driving_speed
+        leg_h = stop["dist_from_prev"] / SPEED_KMH
 
         # ---- driving leg with rule 4 (on-road interruptions) ----------------------
         remaining = leg_h
@@ -416,7 +275,7 @@ def driver_heuristic(
                 kind = _road_interruption_kind(s)
                 s.counters["rule4_road_interruptions"] += 1
                 s.log.append(
-                    f"  rule4 on road towards {stop['name']} ({remaining*driving_speed:.1f} km left): "
+                    f"  rule4 on road towards {stop['name']} ({remaining*SPEED_KMH:.1f} km left): "
                     f"{kind} | {s._fmt_state()}"
                 )
                 s.interruption(kind, f"road->{stop['name']}")
@@ -459,13 +318,10 @@ def driver_heuristic(
                 s.counters["cs_passed"] += 1
                 s.log.append("    rule1: pass by (SOC sufficient, no interruption due)")
                 continue
-            dur = minTimeRest if kind == "rest" else minTimeBreak
-            if policy == "full":
-                target = s.cap
-            else:  # overlap-only
-                target = min(s.cap, s.soc + s.cp * dur)
-                if target + EPS < need:
-                    target = need  # extend only as required to restore reachability
+            dur = MIN_REST_HOURS if kind == "rest" else MIN_BREAK_HOURS
+            target = min(s.cap, s.soc + s.cp * dur)
+            if target + EPS < need:
+                target = need  # extend only as required to restore reachability
             s.log.append(f"    {reason}: {kind} at CS, target SOC {min(target, s.cap):.1f} kWh ({policy})")
             s.charging_stop(kind, target, stop["name"], reason)
         else:
@@ -473,10 +329,10 @@ def driver_heuristic(
             # Service counts as elapsed time: take the needed interruption before serving.
             guard = 0
             while svc > EPS and (
-                s.elapsed_B + svc > maxElapsed_B + EPS or s.elapsed_R + svc > maxElapsed_R + EPS
+                s.elapsed_B + svc > TIME_LIMITS.elapsed_since_break + EPS or s.elapsed_R + svc > TIME_LIMITS.elapsed_since_rest + EPS
             ):
-                kind = "rest" if s.elapsed_R + svc > maxElapsed_R + EPS else "break"
-                if kind == "break" and s.elapsed_R + minTimeBreak + svc > maxElapsed_R + EPS:
+                kind = "rest" if s.elapsed_R + svc > TIME_LIMITS.elapsed_since_rest + EPS else "break"
+                if kind == "break" and s.elapsed_R + MIN_BREAK_HOURS + svc > TIME_LIMITS.elapsed_since_rest + EPS:
                     kind = "rest"
                 s.counters["customer_interruptions"] += 1
                 s.log.append(
@@ -552,12 +408,12 @@ def validate_schedule(
             dR += dur
             eB += dur
             eR += dur
-            soc -= dur * driving_speed * consumption
+            soc -= dur * SPEED_KMH * consumption
             if soc < -tol:
                 errs.append(f"SOC negative ({soc:.2f} kWh) after drive ending t={e['end_time']:.3f}")
             t_cursor = float(e["end_time"])
         elif et in ("break", "rest"):
-            need = minTimeRest if et == "rest" else minTimeBreak
+            need = MIN_REST_HOURS if et == "rest" else MIN_BREAK_HOURS
             if dur + tol < need:
                 errs.append(f"{et} shorter than minimum at t={e['start_time']:.3f}")
             extra = 0.0
@@ -592,20 +448,20 @@ def validate_schedule(
             eB += dur
             eR += dur
             t_cursor = float(e["end_time"])
-        if dB > maxTimeDrive_B + tol:
-            errs.append(f"drive_B={dB:.3f} > {maxTimeDrive_B} after {et} ending t={t_cursor:.3f}")
-        if dR > maxTimeDrive_R + tol:
-            errs.append(f"drive_R={dR:.3f} > {maxTimeDrive_R} after {et} ending t={t_cursor:.3f}")
-        if eB > maxElapsed_B + tol:
-            errs.append(f"elapsed_B={eB:.3f} > {maxElapsed_B} after {et} ending t={t_cursor:.3f}")
-        if eR > maxElapsed_R + tol:
-            errs.append(f"elapsed_R={eR:.3f} > {maxElapsed_R} after {et} ending t={t_cursor:.3f}")
+        if dB > TIME_LIMITS.driving_since_break + tol:
+            errs.append(f"drive_B={dB:.3f} > {TIME_LIMITS.driving_since_break} after {et} ending t={t_cursor:.3f}")
+        if dR > TIME_LIMITS.driving_since_rest + tol:
+            errs.append(f"drive_R={dR:.3f} > {TIME_LIMITS.driving_since_rest} after {et} ending t={t_cursor:.3f}")
+        if eB > TIME_LIMITS.elapsed_since_break + tol:
+            errs.append(f"elapsed_B={eB:.3f} > {TIME_LIMITS.elapsed_since_break} after {et} ending t={t_cursor:.3f}")
+        if eR > TIME_LIMITS.elapsed_since_rest + tol:
+            errs.append(f"elapsed_R={eR:.3f} > {TIME_LIMITS.elapsed_since_rest} after {et} ending t={t_cursor:.3f}")
         i += 1
     return errs
 
 
 # ===========================================================================
-# Result container (metric definitions in METRICS_CALCULATION_RULES.md)
+# Result container and synchronization metrics (see README.md in this folder)
 # ===========================================================================
 class DriverHeuristicResult:
     def __init__(
@@ -746,14 +602,11 @@ def run_one(
     charging_power: float,
     policy: str,
     t_sync: Optional[float] = None,
+    *, stops=None,
 ) -> Dict[str, Any]:
-    city_arcs = load_instance_matrices(instance_path)
-    depot, nodes = read_test_instance(instance_path)
-    if not depot or not nodes:
-        return {"instance_id": instance_name, "policy": policy, "feasible": False,
-                "reason_if_infeasible": "Could not read test instance"}
-    route = create_simple_route(depot, nodes, city_arcs)
-    out = driver_heuristic(route, consumption, battery_cap, charging_power, distance_per_cs, policy, t_sync)
+    if stops is None:
+        stops = load_stops(instance_path, distance_per_cs)
+    out = schedule_stops(stops, consumption, battery_cap, charging_power, distance_per_cs, policy, t_sync)
     return DriverHeuristicResult(instance_name, distance_per_cs, battery_cap, charging_power, consumption, out).to_dict()
 
 

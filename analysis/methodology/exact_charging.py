@@ -5,7 +5,8 @@ does not implement a complete labeling algorithm or prove its exactness.
 Domains are intersections of linear inequalities, without SOC sampling.
 """
 from dataclasses import dataclass
-from policies.labeling.functional.resources import LIMITS, TIME, ELAPSED_R, ELAPSED_B
+from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, TIME_LIMITS as LIMITS
+from policies.labeling.functional.resources import TIME, ELAPSED_R, ELAPSED_B
 
 
 @dataclass(frozen=True)
@@ -46,11 +47,11 @@ def charging_regions(intercepts, slopes, lower, upper, capacity, rho, context=No
     """Table 4 as affine regions, without the incoming-SOC selection assumption.
 
     Input resources are a_r + beta_r*x on one interval with a fixed actual
-    synchronization regime. Split at incoming resource/regime knots beforehand.
+    synchronization regime. Split at resource breakpoints and changes in overlap beforehand.
     """
     if len(intercepts) != 5 or len(slopes) != 5 or not (0 <= lower <= upper <= capacity) or rho <= 0:
         raise ValueError("Expected five affine resources and a valid incoming SOC interval")
-    h = {None: 0.0, "break": .75, "rest": 11.0}[context]
+    h = {None: 0.0, "break": MIN_BREAK_HOURS, "rest": MIN_REST_HOURS}[context]
     reset = {ELAPSED_R, ELAPSED_B} if context == "rest" else {ELAPSED_B} if context == "break" else set()
     domain = ((-1.0, 0.0, -lower), (1.0, 0.0, upper), (0.0, -1.0, 0.0), (0.0, 1.0, capacity))
     answer = []

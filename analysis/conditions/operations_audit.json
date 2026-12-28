@@ -1,318 +1,318 @@
 {
-  "details_sha256": "7ada81658ddee078a08d0636589159fc91a834fa27f39974ba520576b55fbaec",
-  "code_sha256": "3f25fc3a9e70e9fbb8d629f6f0ceb7704bd6eb189a09a599eccf39a9e7e88181",
+  "details_sha256": "aff204a92b5f0284fbf41a68a8a93ed9c8cc38daae52f67d6e167fdb203d9bcf",
+  "code_sha256": "3df43613d9f2171de8d1580c007cc0c98327c8029edf8cbce62f0622767af792",
   "base_n": 43,
-  "charging_stops": 404,
-  "physical_charging_minutes": 21758.95604657032,
-  "penalty_minutes": 3246.2336456086746,
-  "outside_minutes": 96.23364560867617,
-  "extra_break_minutes": 3150.0,
+  "charging_stops": 401,
+  "physical_charging_minutes": 21763.264984557863,
+  "penalty_minutes": 3059.722127414935,
+  "outside_minutes": 44.72212741500858,
+  "extra_break_minutes": 3015.0,
   "categories": {
-    "extra breaks only": 28,
-    "no penalty": 11,
-    "both": 4
+    "extra breaks only": 30,
+    "no penalty": 12,
+    "both": 1
   },
   "provenance": [
     {
       "instance_id": "long_cl1_cu2",
-      "electric_run": "base43_partial_vs_full_from_partial:57",
-      "diesel_run": "revision_base500_ofat_20261110:145",
-      "electric_summary_row": 172,
+      "electric_run": "grid_paper:20",
+      "diesel_run": "grid_paper:1",
+      "electric_summary_row": 19,
       "diesel_summary_row": 0
     },
     {
       "instance_id": "long_cl1_cu4",
-      "electric_run": "base43_partial_vs_full_from_partial:59",
-      "diesel_run": "revision_base500_ofat_20261110:150",
-      "electric_summary_row": 173,
-      "diesel_summary_row": 1
-    },
-    {
-      "instance_id": "long_cl2_cu2_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:61",
-      "diesel_run": "revision_base500_ofat_20261110:155",
-      "electric_summary_row": 174,
-      "diesel_summary_row": 2
-    },
-    {
-      "instance_id": "long_cl2_cu2_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:63",
-      "diesel_run": "revision_base500_ofat_20261110:160",
-      "electric_summary_row": 175,
-      "diesel_summary_row": 3
-    },
-    {
-      "instance_id": "long_cl2_cu3_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:65",
-      "diesel_run": "revision_base500_ofat_20261110:165",
-      "electric_summary_row": 176,
-      "diesel_summary_row": 4
-    },
-    {
-      "instance_id": "long_cl2_cu4_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:67",
-      "diesel_run": "revision_base500_ofat_20261110:170",
-      "electric_summary_row": 177,
-      "diesel_summary_row": 5
-    },
-    {
-      "instance_id": "long_cl2_cu4_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:69",
-      "diesel_run": "revision_base500_ofat_20261110:175",
-      "electric_summary_row": 178,
-      "diesel_summary_row": 6
-    },
-    {
-      "instance_id": "long_cl2_cu5_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:71",
-      "diesel_run": "revision_base500_ofat_20261110:180",
-      "electric_summary_row": 179,
-      "diesel_summary_row": 7
-    },
-    {
-      "instance_id": "long_cl3_cu12_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:73",
-      "diesel_run": "revision_base500_ofat_20261110:185",
-      "electric_summary_row": 180,
-      "diesel_summary_row": 8
-    },
-    {
-      "instance_id": "long_cl3_cu12_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:75",
-      "diesel_run": "revision_base500_ofat_20261110:190",
-      "electric_summary_row": 181,
-      "diesel_summary_row": 9
-    },
-    {
-      "instance_id": "long_cl3_cu14_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:77",
-      "diesel_run": "revision_base500_ofat_20261110:195",
-      "electric_summary_row": 182,
-      "diesel_summary_row": 10
-    },
-    {
-      "instance_id": "long_cl3_cu3_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:79",
-      "diesel_run": "revision_base500_ofat_20261110:200",
-      "electric_summary_row": 183,
-      "diesel_summary_row": 11
-    },
-    {
-      "instance_id": "long_cl3_cu4_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:81",
-      "diesel_run": "revision_base500_ofat_20261110:205",
-      "electric_summary_row": 184,
-      "diesel_summary_row": 12
-    },
-    {
-      "instance_id": "long_cl3_cu4_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:83",
-      "diesel_run": "revision_base500_ofat_20261110:210",
-      "electric_summary_row": 185,
-      "diesel_summary_row": 13
-    },
-    {
-      "instance_id": "long_cl3_cu5_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:85",
-      "diesel_run": "revision_base500_ofat_20261110:215",
-      "electric_summary_row": 186,
-      "diesel_summary_row": 14
-    },
-    {
-      "instance_id": "med_cl1_cu2",
-      "electric_run": "base43_partial_vs_full_from_partial:27",
-      "diesel_run": "revision_base500_ofat_20261110:70",
-      "electric_summary_row": 187,
-      "diesel_summary_row": 15
-    },
-    {
-      "instance_id": "med_cl1_cu4",
-      "electric_run": "base43_partial_vs_full_from_partial:29",
-      "diesel_run": "revision_base500_ofat_20261110:75",
-      "electric_summary_row": 188,
-      "diesel_summary_row": 16
-    },
-    {
-      "instance_id": "med_cl2_cu2_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:31",
-      "diesel_run": "revision_base500_ofat_20261110:80",
-      "electric_summary_row": 189,
-      "diesel_summary_row": 17
-    },
-    {
-      "instance_id": "med_cl2_cu2_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:33",
-      "diesel_run": "revision_base500_ofat_20261110:85",
-      "electric_summary_row": 190,
-      "diesel_summary_row": 18
-    },
-    {
-      "instance_id": "med_cl2_cu3_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:35",
-      "diesel_run": "revision_base500_ofat_20261110:90",
-      "electric_summary_row": 191,
-      "diesel_summary_row": 19
-    },
-    {
-      "instance_id": "med_cl2_cu4_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:37",
-      "diesel_run": "revision_base500_ofat_20261110:95",
-      "electric_summary_row": 192,
-      "diesel_summary_row": 20
-    },
-    {
-      "instance_id": "med_cl2_cu4_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:39",
-      "diesel_run": "revision_base500_ofat_20261110:100",
-      "electric_summary_row": 193,
-      "diesel_summary_row": 21
-    },
-    {
-      "instance_id": "med_cl2_cu5_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:41",
-      "diesel_run": "revision_base500_ofat_20261110:105",
-      "electric_summary_row": 194,
+      "electric_run": "grid_paper:43",
+      "diesel_run": "grid_paper:23",
+      "electric_summary_row": 42,
       "diesel_summary_row": 22
     },
     {
+      "instance_id": "long_cl2_cu2_Balanced",
+      "electric_run": "grid_paper:63",
+      "diesel_run": "grid_paper:45",
+      "electric_summary_row": 62,
+      "diesel_summary_row": 44
+    },
+    {
+      "instance_id": "long_cl2_cu2_Unbalanced",
+      "electric_run": "grid_paper:82",
+      "diesel_run": "grid_paper:67",
+      "electric_summary_row": 81,
+      "diesel_summary_row": 66
+    },
+    {
+      "instance_id": "long_cl2_cu3_Balanced",
+      "electric_run": "grid_paper:99",
+      "diesel_run": "grid_paper:89",
+      "electric_summary_row": 98,
+      "diesel_summary_row": 88
+    },
+    {
+      "instance_id": "long_cl2_cu4_Balanced",
+      "electric_run": "grid_paper:128",
+      "diesel_run": "grid_paper:111",
+      "electric_summary_row": 127,
+      "diesel_summary_row": 110
+    },
+    {
+      "instance_id": "long_cl2_cu4_Unbalanced",
+      "electric_run": "grid_paper:146",
+      "diesel_run": "grid_paper:133",
+      "electric_summary_row": 145,
+      "diesel_summary_row": 132
+    },
+    {
+      "instance_id": "long_cl2_cu5_Balanced",
+      "electric_run": "grid_paper:170",
+      "diesel_run": "grid_paper:155",
+      "electric_summary_row": 169,
+      "diesel_summary_row": 154
+    },
+    {
+      "instance_id": "long_cl3_cu12_Balanced",
+      "electric_run": "grid_paper:195",
+      "diesel_run": "grid_paper:177",
+      "electric_summary_row": 194,
+      "diesel_summary_row": 176
+    },
+    {
+      "instance_id": "long_cl3_cu12_Unbalanced",
+      "electric_run": "grid_paper:210",
+      "diesel_run": "grid_paper:199",
+      "electric_summary_row": 209,
+      "diesel_summary_row": 198
+    },
+    {
+      "instance_id": "long_cl3_cu14_Balanced",
+      "electric_run": "grid_paper:239",
+      "diesel_run": "grid_paper:221",
+      "electric_summary_row": 238,
+      "diesel_summary_row": 220
+    },
+    {
+      "instance_id": "long_cl3_cu3_Balanced",
+      "electric_run": "grid_paper:264",
+      "diesel_run": "grid_paper:243",
+      "electric_summary_row": 263,
+      "diesel_summary_row": 242
+    },
+    {
+      "instance_id": "long_cl3_cu4_Balanced",
+      "electric_run": "grid_paper:275",
+      "diesel_run": "grid_paper:265",
+      "electric_summary_row": 274,
+      "diesel_summary_row": 264
+    },
+    {
+      "instance_id": "long_cl3_cu4_Unbalanced",
+      "electric_run": "grid_paper:307",
+      "diesel_run": "grid_paper:287",
+      "electric_summary_row": 306,
+      "diesel_summary_row": 286
+    },
+    {
+      "instance_id": "long_cl3_cu5_Balanced",
+      "electric_run": "grid_paper:326",
+      "diesel_run": "grid_paper:309",
+      "electric_summary_row": 325,
+      "diesel_summary_row": 308
+    },
+    {
+      "instance_id": "med_cl1_cu2",
+      "electric_run": "grid_paper:342",
+      "diesel_run": "grid_paper:331",
+      "electric_summary_row": 341,
+      "diesel_summary_row": 330
+    },
+    {
+      "instance_id": "med_cl1_cu4",
+      "electric_run": "grid_paper:368",
+      "diesel_run": "grid_paper:353",
+      "electric_summary_row": 367,
+      "diesel_summary_row": 352
+    },
+    {
+      "instance_id": "med_cl2_cu2_Balanced",
+      "electric_run": "grid_paper:396",
+      "diesel_run": "grid_paper:375",
+      "electric_summary_row": 395,
+      "diesel_summary_row": 374
+    },
+    {
+      "instance_id": "med_cl2_cu2_Unbalanced",
+      "electric_run": "grid_paper:418",
+      "diesel_run": "grid_paper:397",
+      "electric_summary_row": 417,
+      "diesel_summary_row": 396
+    },
+    {
+      "instance_id": "med_cl2_cu3_Balanced",
+      "electric_run": "grid_paper:440",
+      "diesel_run": "grid_paper:419",
+      "electric_summary_row": 439,
+      "diesel_summary_row": 418
+    },
+    {
+      "instance_id": "med_cl2_cu4_Balanced",
+      "electric_run": "grid_paper:452",
+      "diesel_run": "grid_paper:441",
+      "electric_summary_row": 451,
+      "diesel_summary_row": 440
+    },
+    {
+      "instance_id": "med_cl2_cu4_Unbalanced",
+      "electric_run": "grid_paper:480",
+      "diesel_run": "grid_paper:463",
+      "electric_summary_row": 479,
+      "diesel_summary_row": 462
+    },
+    {
+      "instance_id": "med_cl2_cu5_Balanced",
+      "electric_run": "grid_paper:505",
+      "diesel_run": "grid_paper:485",
+      "electric_summary_row": 504,
+      "diesel_summary_row": 484
+    },
+    {
       "instance_id": "med_cl3_cu11_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:43",
-      "diesel_run": "revision_base500_ofat_20261110:110",
-      "electric_summary_row": 195,
-      "diesel_summary_row": 23
+      "electric_run": "grid_paper:519",
+      "diesel_run": "grid_paper:507",
+      "electric_summary_row": 518,
+      "diesel_summary_row": 506
     },
     {
       "instance_id": "med_cl3_cu13_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:45",
-      "diesel_run": "revision_base500_ofat_20261110:115",
-      "electric_summary_row": 196,
-      "diesel_summary_row": 24
+      "electric_run": "grid_paper:542",
+      "diesel_run": "grid_paper:529",
+      "electric_summary_row": 541,
+      "diesel_summary_row": 528
     },
     {
       "instance_id": "med_cl3_cu13_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:47",
-      "diesel_run": "revision_base500_ofat_20261110:120",
-      "electric_summary_row": 197,
-      "diesel_summary_row": 25
+      "electric_run": "grid_paper:561",
+      "diesel_run": "grid_paper:551",
+      "electric_summary_row": 560,
+      "diesel_summary_row": 550
     },
     {
       "instance_id": "med_cl3_cu3_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:49",
-      "diesel_run": "revision_base500_ofat_20261110:125",
-      "electric_summary_row": 198,
-      "diesel_summary_row": 26
+      "electric_run": "grid_paper:588",
+      "diesel_run": "grid_paper:573",
+      "electric_summary_row": 587,
+      "diesel_summary_row": 572
     },
     {
       "instance_id": "med_cl3_cu4_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:51",
-      "diesel_run": "revision_base500_ofat_20261110:130",
-      "electric_summary_row": 199,
-      "diesel_summary_row": 27
+      "electric_run": "grid_paper:608",
+      "diesel_run": "grid_paper:595",
+      "electric_summary_row": 607,
+      "diesel_summary_row": 594
     },
     {
       "instance_id": "med_cl3_cu4_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:53",
-      "diesel_run": "revision_base500_ofat_20261110:135",
-      "electric_summary_row": 200,
-      "diesel_summary_row": 28
+      "electric_run": "grid_paper:633",
+      "diesel_run": "grid_paper:617",
+      "electric_summary_row": 632,
+      "diesel_summary_row": 616
     },
     {
       "instance_id": "med_cl3_cu5_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:55",
-      "diesel_run": "revision_base500_ofat_20261110:140",
-      "electric_summary_row": 201,
-      "diesel_summary_row": 29
+      "electric_run": "grid_paper:660",
+      "diesel_run": "grid_paper:639",
+      "electric_summary_row": 659,
+      "diesel_summary_row": 638
     },
     {
       "instance_id": "short_cl1_cu2",
-      "electric_run": "base43_partial_vs_full_from_partial:1",
-      "diesel_run": "revision_base500_ofat_20261110:5",
-      "electric_summary_row": 202,
-      "diesel_summary_row": 30
+      "electric_run": "grid_paper:676",
+      "diesel_run": "grid_paper:661",
+      "electric_summary_row": 675,
+      "diesel_summary_row": 660
     },
     {
       "instance_id": "short_cl1_cu4",
-      "electric_run": "base43_partial_vs_full_from_partial:3",
-      "diesel_run": "revision_base500_ofat_20261110:10",
-      "electric_summary_row": 203,
-      "diesel_summary_row": 31
+      "electric_run": "grid_paper:702",
+      "diesel_run": "grid_paper:683",
+      "electric_summary_row": 701,
+      "diesel_summary_row": 682
     },
     {
       "instance_id": "short_cl2_cu3_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:5",
-      "diesel_run": "revision_base500_ofat_20261110:15",
-      "electric_summary_row": 204,
-      "diesel_summary_row": 32
+      "electric_run": "grid_paper:716",
+      "diesel_run": "grid_paper:705",
+      "electric_summary_row": 715,
+      "diesel_summary_row": 704
     },
     {
       "instance_id": "short_cl2_cu4_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:7",
-      "diesel_run": "revision_base500_ofat_20261110:20",
-      "electric_summary_row": 205,
-      "diesel_summary_row": 33
+      "electric_run": "grid_paper:740",
+      "diesel_run": "grid_paper:727",
+      "electric_summary_row": 739,
+      "diesel_summary_row": 726
     },
     {
       "instance_id": "short_cl2_cu4_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:9",
-      "diesel_run": "revision_base500_ofat_20261110:25",
-      "electric_summary_row": 206,
-      "diesel_summary_row": 34
+      "electric_run": "grid_paper:763",
+      "diesel_run": "grid_paper:749",
+      "electric_summary_row": 762,
+      "diesel_summary_row": 748
     },
     {
       "instance_id": "short_cl2_cu5_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:11",
-      "diesel_run": "revision_base500_ofat_20261110:30",
-      "electric_summary_row": 207,
-      "diesel_summary_row": 35
+      "electric_run": "grid_paper:789",
+      "diesel_run": "grid_paper:771",
+      "electric_summary_row": 788,
+      "diesel_summary_row": 770
     },
     {
       "instance_id": "short_cl3_cu10_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:13",
-      "diesel_run": "revision_base500_ofat_20261110:35",
-      "electric_summary_row": 208,
-      "diesel_summary_row": 36
+      "electric_run": "grid_paper:804",
+      "diesel_run": "grid_paper:793",
+      "electric_summary_row": 803,
+      "diesel_summary_row": 792
     },
     {
       "instance_id": "short_cl3_cu12_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:15",
-      "diesel_run": "revision_base500_ofat_20261110:40",
-      "electric_summary_row": 209,
-      "diesel_summary_row": 37
+      "electric_run": "grid_paper:827",
+      "diesel_run": "grid_paper:815",
+      "electric_summary_row": 826,
+      "diesel_summary_row": 814
     },
     {
       "instance_id": "short_cl3_cu12_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:17",
-      "diesel_run": "revision_base500_ofat_20261110:45",
-      "electric_summary_row": 210,
-      "diesel_summary_row": 38
+      "electric_run": "grid_paper:853",
+      "diesel_run": "grid_paper:837",
+      "electric_summary_row": 852,
+      "diesel_summary_row": 836
     },
     {
       "instance_id": "short_cl3_cu3_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:19",
-      "diesel_run": "revision_base500_ofat_20261110:50",
-      "electric_summary_row": 211,
-      "diesel_summary_row": 39
+      "electric_run": "grid_paper:873",
+      "diesel_run": "grid_paper:859",
+      "electric_summary_row": 872,
+      "diesel_summary_row": 858
     },
     {
       "instance_id": "short_cl3_cu4_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:21",
-      "diesel_run": "revision_base500_ofat_20261110:55",
-      "electric_summary_row": 212,
-      "diesel_summary_row": 40
+      "electric_run": "grid_paper:895",
+      "diesel_run": "grid_paper:881",
+      "electric_summary_row": 894,
+      "diesel_summary_row": 880
     },
     {
       "instance_id": "short_cl3_cu4_Unbalanced",
-      "electric_run": "base43_partial_vs_full_from_partial:23",
-      "diesel_run": "revision_base500_ofat_20261110:60",
-      "electric_summary_row": 213,
-      "diesel_summary_row": 41
+      "electric_run": "grid_paper:920",
+      "diesel_run": "grid_paper:903",
+      "electric_summary_row": 919,
+      "diesel_summary_row": 902
     },
     {
       "instance_id": "short_cl3_cu5_Balanced",
-      "electric_run": "base43_partial_vs_full_from_partial:25",
-      "diesel_run": "revision_base500_ofat_20261110:65",
-      "electric_summary_row": 214,
-      "diesel_summary_row": 42
+      "electric_run": "grid_paper:940",
+      "diesel_run": "grid_paper:925",
+      "electric_summary_row": 939,
+      "diesel_summary_row": 924
     }
   ],
   "examples": [
@@ -322,7 +322,7 @@
       "Charging within daily rests"
     ],
     [
-      "med_cl3_cu11_Balanced",
+      "long_cl3_cu4_Balanced",
       "early_charge",
       "Charging outside breaks and rests"
     ],

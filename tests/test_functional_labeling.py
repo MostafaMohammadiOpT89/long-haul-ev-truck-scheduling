@@ -1,6 +1,6 @@
 """Independent scalar checks of the revised methodology, graph and integration."""
 from dataclasses import replace
-from math import inf
+from math import ceil, inf
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,15 +8,27 @@ from types import SimpleNamespace
 import pytest
 
 from common.paths import BENCHMARK
+from analysis.methodology.arrival_examples import recorded_stops
+from common.instance_io import travel_time_hours
+from main_parameter_settings import SPEED_KMH, TIME_LIMITS
 from experiments.schema import make_job, validate_job
 from experiments.results import validate_labeling_clocks, validate_result
 from policies.labeling.functional.network import Node, Route, load_route
 from policies.labeling.functional.resources import (
-    Curve, ZERO, LIMITS, EPS, charge_interval, residual, restrict_leq,
-    UnsupportedChargingInterval, sample_charge_interval, direct_charge_breakpoints,
+    TIME, DRIVE_R, DRIVE_B, ELAPSED_R, ELAPSED_B,
+    ResourceFunction, ZERO, LIMITS, EPS, residual_driving, restrict_leq,
 )
-from policies.labeling.functional.solver import Label, Solver, dominates
+from policies.labeling.functional.resource_extensions import UnsupportedChargingInterval, charge_interval
+from policies.labeling.functional import Label, LabelingAlgorithm
+from policies.labeling.functional.labeling_algorithm import dominates
 from policies.labeling.functional.schedule import reconstruct
+
+
+def follow(algorithm, label, activity):
+    """Exercise a single outgoing arc through the same dispatch as the search."""
+    arcs = algorithm.network[label.node, label.state]
+    arc, = [a for a in arcs if a.activity == activity]
+    algorithm.extend_along(label, arc)
 
 
 def scalar_charge(values, incoming, outgoing, rho, context):
@@ -32,8 +44,8 @@ def scalar_charge(values, incoming, outgoing, rho, context):
 @pytest.mark.parametrize("driving_affine", [False, True])
 def test_analytical_charging_covers_scalar_choices(context, driving_affine):
     rho, capacity, lower, upper = .01, 500.0, 100.0, 300.0
-    affine = lambda intercept: Curve(-inf, intercept)
-    resources = (affine(10), affine(1) if driving_affine else Curve(2), Curve(0),
+    affine = lambda intercept: ResourceFunction(-inf, intercept)
+    resources = (affine(10), affine(1) if driving_affine else ResourceFunction(2), ResourceFunction(0),
                  ZERO if context == "rest" else affine(2), ZERO if context else affine(1))
     pieces = charge_interval(resources, lower, upper, capacity, rho,
                              {None: 0, "break": .75, "rest": 11}[context], context)
@@ -55,7 +67,7 @@ def test_analytical_charging_covers_scalar_choices(context, driving_affine):
 
 def test_full_battery_saturation_selects_interior_incoming_soc():
     rho = .01
-    resources = (Curve(-inf, 10), Curve(2), ZERO, Curve(-inf, 3), ZERO)
+    resources = (ResourceFunction(-inf, 10), ResourceFunction(2), ZERO, ResourceFunction(-inf, 3), ZERO)
     pieces = charge_interval(resources, 100, 490, 500, rho, .75, "break", full=True)
     assert len(pieces) == 1
     assert pieces[0].incoming(500) == pytest.approx(425)
@@ -63,14 +75,14 @@ def test_full_battery_saturation_selects_interior_incoming_soc():
 
 
 def test_charging_rejects_unproved_slope_case_instead_of_sampling_it():
-    resources = (Curve(-inf, 5), Curve(-inf, 1), ZERO, Curve(-inf, 2), Curve(1))
+    resources = (ResourceFunction(-inf, 5), ResourceFunction(-inf, 1), ZERO, ResourceFunction(-inf, 2), ResourceFunction(1))
     with pytest.raises(UnsupportedChargingInterval, match="slope condition"):
         charge_interval(resources, 10, 100, 500, .01)
 
 
 def test_recorded_customer_service_gap_has_incomparable_endpoints():
     data = json.loads((Path(__file__).parent / "fixtures/functional_charging_gap.json").read_text())
-    resources = tuple(Curve(c["constant"] if c["constant"] is not None else -inf,
+    resources = tuple(ResourceFunction(c["constant"] if c["constant"] is not None else -inf,
                             c["affine_intercept"] if c["affine_intercept"] is not None else -inf)
                       for c in data["incoming_resources"])
     lo, hi, rho = data["lower_soc_kwh"], data["upper_soc_kwh"], data["rho_hours_per_kwh"]
@@ -82,9 +94,11 @@ def test_recorded_customer_service_gap_has_incomparable_endpoints():
         charge_interval(resources, lo, hi, 500, rho)
 
 
+# Historical rules are exercised only for the out-of-scope examples.
 def test_sampled_fallback_uses_valid_scalar_refs_without_combining_histories():
+    from analysis.methodology.archived_selection import sample_charge_interval
     rho = .01
-    resources = (Curve(-inf, 5), Curve(-inf, 1), ZERO, Curve(-inf, 2), Curve(1))
+    resources = (ResourceFunction(-inf, 5), ResourceFunction(-inf, 1), ZERO, ResourceFunction(-inf, 2), ResourceFunction(1))
     pieces = sample_charge_interval(resources, 10, 100, 500, rho)
     assert {p.incoming(500) for p in pieces if p.upper == 500} == {10, 55, 100}
     for p in pieces:
@@ -97,9 +111,10 @@ def test_sampled_fallback_uses_valid_scalar_refs_without_combining_histories():
 @pytest.mark.parametrize("service,shift,arrival,duration", [
     (1.90, 0., 375., 36.55), (1.88, 0., 373., 36.53), (1.90, .10, 365., 36.55)])
 def test_downstream_breakpoint_recovers_certified_schedule(service, shift, arrival, duration):
+    from analysis.methodology.archived_selection import Solver as HistoricalSolver
     from analysis.methodology.three_point_counterexample import example_route, CAPACITY, POWER, CONSUMPTION
 
-    solver = Solver(example_route(service, shift), CAPACITY, POWER, CONSUMPTION, charging_fallback="breakpoints")
+    solver = HistoricalSolver(example_route(service, shift), CAPACITY, POWER, CONSUMPTION, charging_fallback="breakpoints")
     best, completed, _ = solver.solve()
     assert completed and solver.fallback_count > 0
     timeline, _ = reconstruct(best, solver)
@@ -110,7 +125,8 @@ def test_downstream_breakpoint_recovers_certified_schedule(service, shift, arriv
 
 
 def test_full_charge_lookahead_uses_saturation_and_break_reset():
-    resources = (Curve(15), Curve(2), ZERO, Curve(8), Curve(6))
+    from analysis.methodology.archived_selection import direct_charge_breakpoints
+    resources = (ResourceFunction(15), ResourceFunction(2), ZERO, ResourceFunction(8), ResourceFunction(6))
     # After a synchronized break, elapsed_B starts at zero. The minimum
     # incoming level allows a full charge and a 3 h drive with 1 h service
     # exactly at elapsed_R=13. At 425 kWh the entire charge fits the break.
@@ -121,9 +137,10 @@ def test_full_charge_lookahead_uses_saturation_and_break_reset():
 
 
 def test_multistation_rule_finds_three_kwh_on_the_route():
+    from analysis.methodology.archived_selection import Solver as HistoricalSolver
     from analysis.methodology.direct_breakpoint_counterexample import route, CAPACITY, POWER, CONSUMPTION
 
-    solver = Solver(route(2.35), CAPACITY, POWER, CONSUMPTION, charging_fallback="multistation")
+    solver = HistoricalSolver(route(2.35), CAPACITY, POWER, CONSUMPTION, charging_fallback="multistation")
     label, completed, _ = solver.solve()
     assert completed and label is not None
     events, _ = reconstruct(label, solver)
@@ -135,11 +152,12 @@ def test_multistation_rule_finds_three_kwh_on_the_route():
 
 @pytest.mark.parametrize("policy,expected", [("partial", 115.), ("full", 145.)])
 def test_multistation_breakpoints_account_for_later_purchases(policy, expected):
+    from analysis.methodology.archived_selection import Solver as HistoricalSolver
     # The target uses 360 kWh and the battery holds 250. Partial charging
     # needs 110 kWh later. Full charging requires a 140 kWh refill at A.
     route = Route((Node("S", True), Node("A", True), Node("B", True), Node("D")), (1.4, .7, 1.5))
-    solver = Solver(route, 250., 100., 5 / 3, policy=policy, charging_fallback="multistation")
-    label = Label(0, "original", 0., 0., 250., (ZERO, ZERO, ZERO, Curve(7.7), ZERO), sync_kind="break")
+    solver = HistoricalSolver(route, 250., 100., 5 / 3, policy=policy, charging_fallback="multistation")
+    label = Label(0, "original", 0., 0., 250., (ZERO, ZERO, ZERO, ResourceFunction(7.7), ZERO), sync_kind="break")
     levels = solver.charging_breakpoints(label, 0., 250., .75, "break")
     assert any(abs(x - expected) < 1e-8 for x in levels)
     # Even after visiting B, a last leg longer than the battery range is impossible.
@@ -147,7 +165,7 @@ def test_multistation_breakpoints_account_for_later_purchases(policy, expected):
     truncated = Route(route.nodes[:-1], (.5, .7))
 
     def candidates(instance):
-        scan = Solver(instance, 250., 100., 5 / 3, policy=policy, charging_fallback="multistation")
+        scan = HistoricalSolver(instance, 250., 100., 5 / 3, policy=policy, charging_fallback="multistation")
         return scan.charging_breakpoints(label, 0., 250., .75, "break")
 
     assert candidates(beyond_range) == candidates(truncated)
@@ -157,36 +175,31 @@ def test_multistation_breakpoints_account_for_later_purchases(policy, expected):
     ("short_cl3_cu5_Balanced", 44.32082049039556),
     ("short_cl3_cu10_Balanced", 44.202309940528814),
 ])
-def test_sampled_partial_overnight_cases_are_feasible_and_not_worse_than_legacy(instance, reference_hours):
+def test_recorded_partial_cases_match_reference(instance, reference_hours):
     from policies.labeling.functional.single_scenario_runner import run_labeling_one
-    result = run_labeling_one(instance, str(BENCHMARK / instance / (instance + ".txt")),
-                               1.49, 60, 500, 350, charging_fallback="sample", time_limit_seconds=10)
+    result = run_labeling_one(instance, BENCHMARK / instance / (instance + ".txt"),
+                              1.49, 60, 500, 350, time_limit_seconds=10, stops=recorded_stops(instance))
     assert result["feasible"] and result["schedule_valid"]
     assert result["total_route_time_hours"] <= reference_hours + 1e-7
-    assert result["solution_class"] == "heuristic"
-    assert result["charging_fallback_used"] and result["unsupported_charging_intervals"] > 0
-    assert "methodology_diagnostic" in result["solver_details"]
+    assert result["solution_class"] == "conditional_exact"
+    assert not result["charging_fallback_used"] and result["discarded_charging_intervals"] > 0
 
 
-def test_strict_plan_and_sampled_plan_have_distinct_identities():
-    strict = make_job("short_cl1_cu2", labeling_algorithm="functional", charging_fallback="stop")
-    sampled = make_job("short_cl1_cu2", labeling_algorithm="functional", charging_fallback="sample")
-    assert "charging_fallback" not in strict["configuration"]
-    assert strict["run_id"] != sampled["run_id"]
-    assert validate_job(strict) == strict
-    assert validate_job(sampled) == sampled
-    revised = make_job("short_cl1_cu2", labeling_algorithm="functional", charging_fallback="breakpoints")
-    assert revised["run_id"] not in (strict["run_id"], sampled["run_id"])
-    assert validate_job(revised) == revised
-    multi = make_job("short_cl1_cu2", labeling_algorithm="functional", charging_fallback="multistation")
-    assert multi["run_id"] not in (strict["run_id"], sampled["run_id"], revised["run_id"])
-    assert validate_job(multi) == multi
+@pytest.mark.parametrize("mode", ["sample", "breakpoints", "multistation", "stop", None])
+def test_retired_plans_cannot_silently_change_solvers(mode):
+    job = make_job("short_cl1_cu2")
+    if mode is None:
+        job["configuration"].pop("labeling_algorithm")
+        job["configuration"].pop("charging_fallback")
+    else:
+        job["configuration"]["charging_fallback"] = mode
+    with pytest.raises(ValueError, match="Regenerate"):
+        validate_job(job)
 
 
-@pytest.mark.parametrize("termination", ["unsupported_methodology", "heuristic_no_solution"])
-def test_unsupported_methodology_is_exported_as_error_not_infeasibility(tmp_path, monkeypatch, termination):
+def test_unsupported_methodology_is_exported_as_error_not_infeasibility(tmp_path, monkeypatch):
     from experiments.execution import execute_one
-    result = dict(feasible=None, timed_out=False, termination_status=termination,
+    result = dict(feasible=None, timed_out=False, termination_status="unsupported_methodology",
                   error="slope condition failed", activity_timeline=[], solver_details={"methodology_diagnostic": {"station": "s"}})
     monkeypatch.setattr("experiments.execution.subprocess.run", lambda *a, **k:
                         SimpleNamespace(returncode=0, stdout=json.dumps(result), stderr=""))
@@ -200,101 +213,161 @@ def test_unsupported_methodology_is_exported_as_error_not_infeasibility(tmp_path
 
 def test_residual_function_and_guard_clip_at_constraint_crossing():
     rho = .01
-    resources = (Curve(-inf, 1), Curve(8, 5), Curve(4, 1), Curve(12, 9), Curve(5, 3))
-    omega = residual(resources)
+    resources = (ResourceFunction(-inf, 1), ResourceFunction(8, 5), ResourceFunction(4, 1), ResourceFunction(12, 9), ResourceFunction(5, 3))
+    omega = residual_driving(resources)
     for soc in (0, 100, 200, 300, 400, 500):
         assert omega.value(soc, rho) == pytest.approx(max(0, *(c.value(soc, rho) - limit
                                                             for c, limit in zip(resources[1:], LIMITS[1:]))))
     # Feasibility must be clipped at the crossing, not discard the whole family.
-    f, g = Curve(0, 0), Curve(2, -2)
+    f, g = ResourceFunction(0, 0), ResourceFunction(2, -2)
     assert restrict_leq(0, 600, [(f, g)], rho) == [(0, 200)]
 
 
-def test_figure_one_has_no_station_to_dull_arc():
-    route = Route((Node("o"), Node("s", True), Node("d")), (1., 1.))
-    assert ("o", "dull_0", "start") in route.activity_arcs
-    assert ("s", "fit_1", "charge_start") in route.activity_arcs
-    assert not any(a == "s" and b.startswith("dull") for a, b, _ in route.activity_arcs)
+def test_every_start_goes_to_fit():
+    route = Route((Node("o"), Node("c", service=1.), Node("s", True), Node("d")), (1., 1., 1.))
+    assert [arc for arc in route.activity_arcs if arc[2].endswith("start")] == [
+        ("o", "fit_0", "start"), ("c", "fit_1", "start"), ("s", "fit_2", "charge_start")]
 
 
-def test_route_placement_matches_existing_inputs():
-    from common.instance_io import load_city_arcs
-    from policies.labeling.partial_recharge import network
-    for instance in ("short_cl1_cu2", "short_cl3_cu12_Unbalanced"):
-        path = BENCHMARK / instance / (instance + ".txt")
-        route = load_route(path, 60)
-        network.setGlobalParams(1.49, 60, 500, 350)
-        old = network.Network(str(path), load_city_arcs(path))
-        for i, (start, end) in enumerate(zip(route.nodes, route.nodes[1:])):
-            assert route.driving[i] == pytest.approx(old.arcs[start.name, end.name].travelTime)
-            assert end.service == old.nodes[end.name]["serviceTime"]
-        assert len(route.driving) == len(old.arcs)
+def test_outgoing_arcs_of_a_station_leg():
+    route = Route((Node("o"), Node("s", station=True), Node("d")), (1., 1.))
+    network = LabelingAlgorithm(route, 500, 350, 1.49).network
+    assert network[1, "original"] == (("charge_start", (1, "fit")),)
+    assert set(network[1, "fit"]) == {("drive", (1, "dull")), ("visit", (2, "original"))}
+    assert set(network[1, "dull"]) == {
+        ("break", (1, "fit")), ("rest", (1, "fit")), ("visit", (2, "original")),
+    }
+    assert network[2, "original"] == ()
+
+
+@pytest.mark.parametrize("kind", ["break", "rest"])
+def test_customer_zero_drive_preserves_state_and_permits_immediate_interruption(kind):
+    route = Route((Node("o"), Node("c", service=.5), Node("d")), (1., 1.))
+    solver = LabelingAlgorithm(route, 500, 350, 1)
+    customer = Label(1, "original", 0, 440, 440, tuple(ResourceFunction(v) for v in (1.5, 1, 1, 1.5, 1.5)))
+    follow(solver, customer, "start")
+    (fit,) = [item[2] for item in solver.queue]
+    assert fit.state == "fit" and fit.lower == 380
+    follow(solver, fit, "drive")
+    children = [item[2] for item in solver.queue if item[2].parent is fit]
+    assert sorted(child.action for child in children) == [("drive", 0.), ("drive", 1.)]
+    zero = next(child for child in children if child.time_to_next == 1.)
+    assert zero.state == "dull"
+    assert zero.resources == fit.resources and zero.suffix == fit.suffix
+    assert (zero.lower, zero.upper) == (fit.lower, fit.upper)
+    follow(solver, zero, kind)
+    reset, = [item[2] for item in solver.queue if item[2].parent is zero]
+    assert reset.state == "fit" and reset.time_to_next == 1.
+    assert reset.resources[0].value(reset.lower, solver.rho) == (2.25 if kind == "break" else 12.5)
+    follow(solver, reset, "drive")
+    assert not any(child.parent is reset and child.action == ("drive", 0.) for _, _, child in solver.queue)
+
+
+@pytest.mark.parametrize("duration,clock", [(0., 1.), (1., 4.5)])
+def test_zero_maximum_drive_emits_one_dull_label(duration, clock):
+    solver = LabelingAlgorithm(Route((Node("c"), Node("d")), (duration,)), 500, 350, 1)
+    follow(solver, Label(0, "original", 0, 500, 500, (ResourceFunction(clock),) * 5), "start")
+    follow(solver, solver.queue[0][2], "drive")
+    assert solver.generated == 2
+    assert [child.action for _, _, child in solver.queue if child.state == "dull"] == [("drive", 0.)]
+
+
+@pytest.mark.parametrize("instance,customers,driving,service", [
+    ("short_cl1_cu2", 2, 17.59617865638589, .8038),
+    ("short_cl3_cu12_Unbalanced", 12, 16.136308891819386, 1.5217),
+])
+def test_route_placement_matches_existing_inputs(instance, customers, driving, service):
+    route = load_route(BENCHMARK / instance / (instance + ".txt"), 60)
+    distances = [sum(route.driving[:i]) * SPEED_KMH for i, n in enumerate(route.nodes) if n.station]
+    assert distances == pytest.approx([i * 60 for i in range(1, ceil(driving * SPEED_KMH / 60))])
+    assert len(route.driving) == customers + 1 + len(distances)
+    assert sum(route.driving) == pytest.approx(driving)
+    assert sum(n.service for n in route.nodes) == pytest.approx(service)
+    assert max(route.driving) <= 1 + EPS
+    assert all(n.service == 0 for n in route.nodes if n.station)
+
+
+def test_clock_indices_follow_the_shared_time_limits():
+    assert LIMITS is TIME_LIMITS
+    assert LIMITS[TIME] == TIME_LIMITS.route_time
+    assert LIMITS[DRIVE_R] == TIME_LIMITS.driving_since_rest
+    assert LIMITS[DRIVE_B] == TIME_LIMITS.driving_since_break
+    assert LIMITS[ELAPSED_R] == TIME_LIMITS.elapsed_since_rest
+    assert LIMITS[ELAPSED_B] == TIME_LIMITS.elapsed_since_break
+
+
+def test_speed_must_match_route_matrices():
+    origin = SimpleNamespace(name="o", times={"d": 2}, distances={"d": 2 * SPEED_KMH})
+    assert travel_time_hours(origin, "d") == 2
+    origin.times["d"] = 1
+    with pytest.raises(ValueError, match="SPEED_KMH"):
+        travel_time_hours(origin, "d")
 
 
 def test_start_reserves_energy_and_drive_does_not_consume_it_again():
-    solver = Solver(Route((Node("o"), Node("d")), (1.,)), 100, 100, 1)
+    solver = LabelingAlgorithm(Route((Node("o"), Node("d")), (1.,)), 100, 100, 1)
     original = Label(0, "original", 0, 100, 100, (ZERO,) * 5)
-    solver.start(original)
+    follow(solver, original, "start")
     started = solver.queue[0][2]
+    assert started.time_to_next == 1
     assert (started.lower, started.upper) == (40, 40)
-    solver.drive(started)
+    follow(solver, started, "drive")
     driven = next(item[2] for item in solver.queue if item[2].state == "dull")
     assert (driven.lower, driven.upper) == (40, 40)
-    assert driven.remaining == 0
+    assert driven.time_to_next == 0
 
 
 def test_modified_break_sets_reset_clocks_to_residual_driving():
     # Choose S=100: the common drive reaches the 4.5h limit at S=0,
     # but this choice already had one hour of work, requiring an earlier break.
     route = Route((Node("o"), Node("s", True), Node("d")), (0., 6.))
-    solver = Solver(route, 600, 100, .01)
+    solver = LabelingAlgorithm(route, 600, 100, .01)
     root = Label(0, "original", 0, 600, 600, (ZERO,) * 5)
     # A synthetic incoming 100 kWh interval with one hour of charging work.
     # Test the algebra and physical guard directly, not an artificial trace.
-    r = (Curve(-inf, 0), Curve(0), Curve(0), Curve(-inf, 0), Curve(-inf, 0))
+    r = (ResourceFunction(-inf, 0), ResourceFunction(0), ResourceFunction(0), ResourceFunction(-inf, 0), ResourceFunction(-inf, 0))
     label = Label(1, "fit", 6, 0, 100, r, parent=root)
-    solver.drive(label)
+    follow(solver, label, "drive")
     driven = solver.queue[0][2]
-    solver.regulate(driven, "break")
+    follow(solver, driven, "break")
     broken = next(item[2] for item in solver.queue if item[2].action[0] == "break")
-    assert broken.resources[2].value(100, solver.rho) == pytest.approx(0)
+    assert driven.time_to_next == broken.time_to_next == 1.5
+    assert broken.resources[DRIVE_B].value(100, solver.rho) == pytest.approx(0)
     # A 6h elapsed limit becomes binding before driving limits after charging.
-    r = (Curve(-inf, 2), Curve(0), Curve(0), Curve(-inf, 2), Curve(-inf, 2))
-    solver = Solver(route, 600, 100, .01)
-    solver.drive(Label(1, "fit", 6, 0, 100, r))
+    r = (ResourceFunction(-inf, 2), ResourceFunction(0), ResourceFunction(0), ResourceFunction(-inf, 2), ResourceFunction(-inf, 2))
+    solver = LabelingAlgorithm(route, 600, 100, .01)
+    follow(solver, Label(1, "fit", 6, 0, 100, r), "drive")
     driven = solver.queue[0][2]
-    solver.regulate(driven, "break")
+    follow(solver, driven, "break")
     broken = next(item[2] for item in solver.queue if item[2].action[0] == "break")
-    assert broken.resources[2].value(100, solver.rho) == pytest.approx(1.)
+    assert driven.time_to_next == broken.time_to_next == 2
+    assert broken.resources[DRIVE_B].value(100, solver.rho) == pytest.approx(1.)
     assert broken.suffix.value(100, solver.rho) == pytest.approx(1.)
 
 
 def test_positive_residual_reconstructs_a_physically_earlier_break():
     route = Route((Node("o"), Node("s", True), Node("d")), (2., 2.5))
-    solver = Solver(route, 500, 100, 1.5)
+    solver = LabelingAlgorithm(route, 500, 100, 1.5)
     root = Label(0, "original", 0, 500, 500, (ZERO,) * 5)
 
     def child_of(parent, kind):
         return next(item[2] for item in solver.queue
                     if item[2].parent is parent and item[2].action[0] == kind)
 
-    solver.start(root)
+    follow(solver, root, "start")
     started = child_of(root, "start")
-    solver.drive(started)
+    follow(solver, started, "drive")
     driven = child_of(started, "drive")
-    solver.visit(driven)
+    follow(solver, driven, "visit")
     station = child_of(driven, "visit")
-    piece = next(p for p in charge_interval(station.resources, 320, 320, 500, .01)
-                 if p.incoming_scale == 0 and p.upper - p.lower > EPS)
-    charged = solver.child(station, ("charge", piece), lower=piece.lower, upper=piece.upper,
-                           resources=piece.resources, suffix=ZERO)
-    solver.start(charged)
-    started = child_of(charged, "start")
-    solver.drive(started)
+    follow(solver, station, "charge_start")
+    started = next(item[2] for item in solver.queue if item[2].parent is not None and item[2].parent.parent is station
+                   and item[2].upper > item[2].lower + EPS)
+    follow(solver, started, "drive")
     driven = child_of(started, "drive")
-    solver.regulate(driven, "break")
+    follow(solver, driven, "break")
     broken = child_of(driven, "break")
-    solver.visit(broken)
+    follow(solver, broken, "visit")
     destination = child_of(broken, "visit")
     # Select charging to 500 kWh at s. It needs a break 0.3h BEFORE the
     # common driving endpoint, although the minimum-SOC choice does not.
@@ -308,11 +381,18 @@ def test_positive_residual_reconstructs_a_physically_earlier_break():
 
 @pytest.mark.parametrize("policy,expected", [("partial", 6.75), ("full", 6 + 268.2 / 350)])
 def test_small_charge_break_schedule_and_full_policy(policy, expected):
-    solver = Solver(Route((Node("o"), Node("s", True), Node("d")), (3., 3.)),
-                    500, 350, 1.49, policy=policy)
-    best, completed, _ = solver.solve(5)
+    route = Route((Node("o"), Node("s", True), Node("d")), (3., 3.))
+    algorithm = LabelingAlgorithm(route, 500, 350, 1.49, policy=policy)
+    best, completed, _ = algorithm.solve(5)
     assert completed and best is not None
-    timeline, _ = reconstruct(best, solver)
+    # The last leg reserves 268.2 kWh. Partial charging keeps the whole
+    # interval up to the destination, including energies between its endpoints.
+    assert best.lower == pytest.approx(231.8 if policy == "full" else 226.1)
+    assert best.upper == pytest.approx(231.8)
+    if policy == "partial":
+        arrival = 497.0 - 268.2
+        assert best.resources[0].value(arrival, algorithm.rho) == pytest.approx(6.75 + 2.7 / 350)
+    timeline, _ = reconstruct(best, algorithm)
     validate_labeling_clocks(timeline)
     assert timeline[-1]["end_time"] == pytest.approx(expected)
     charge = next(e for e in timeline if e["type"] == "charge")
@@ -321,19 +401,19 @@ def test_small_charge_break_schedule_and_full_policy(policy, expected):
 
 
 def test_modified_activity_cannot_rewind_across_service():
-    solver = Solver(Route((Node("o"), Node("d")), (2.,)), 500, 350, 1.49)
-    label = Label(0, "dull", 0, 100, 100, tuple(Curve(x) for x in (8, 4, 4, 8, 7)), suffix=Curve(.5))
-    solver.regulate(label, "break")
-    solver.regulate(label, "rest")
+    solver = LabelingAlgorithm(Route((Node("o"), Node("d")), (2.,)), 500, 350, 1.49)
+    label = Label(0, "dull", 0, 100, 100, tuple(ResourceFunction(x) for x in (8, 4, 4, 8, 7)), suffix=ResourceFunction(.5))
+    follow(solver, label, "break")
+    follow(solver, label, "rest")
     assert not solver.queue  # omega=1h, but only .5h of uninterrupted driving.
 
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_overnight_disabled_has_no_fallback_break_overlap(enabled):
     route = Route((Node("s", True), Node("d")), (2.,))
-    solver = Solver(route, 500, 350, 1.49, policy="full", rest_sync=enabled)
-    label = Label(0, "original", 0, 100, 100, (Curve(11), ZERO, ZERO, ZERO, ZERO), sync_kind="rest")
-    solver.charge(label)
+    solver = LabelingAlgorithm(route, 500, 350, 1.49, policy="full", rest_sync=enabled)
+    label = Label(0, "original", 0, 100, 100, (ResourceFunction(11), ZERO, ZERO, ZERO, ZERO), sync_kind="rest")
+    solver.expand(label)
     started = solver.queue[0][2]
     charged = started.parent
     assert charged.action[1].context == ("rest" if enabled else None)
@@ -342,27 +422,25 @@ def test_overnight_disabled_has_no_fallback_break_overlap(enabled):
 
 
 def test_dominance_preserves_different_sync_and_rewind_options():
-    base = Label(0, "dull", 0, 0, 100, (ZERO,) * 5, suffix=Curve(1))
+    base = Label(0, "dull", 0, 0, 100, (ZERO,) * 5, suffix=ResourceFunction(1))
     assert not dominates(replace(base, suffix=ZERO), base, .01)
     assert not dominates(replace(base, sync_kind="break"), base, .01)
     assert dominates(replace(base, upper=200), base, .01)
 
 
-def test_algorithm_is_part_of_identity_and_old_jobs_still_validate():
-    old = make_job("short_cl1_cu2", labeling_algorithm="legacy")
-    new = make_job("short_cl1_cu2", labeling_algorithm="functional")
-    assert "labeling_algorithm" not in old["configuration"]
-    assert old["run_id"] != new["run_id"]
-    assert validate_job(old) == old
-    assert validate_job(new) == new
-    assert make_job("short_cl1_cu2", method="heuristic_full", labeling_algorithm="functional") == make_job(
-        "short_cl1_cu2", method="heuristic_full", labeling_algorithm="legacy")
+def test_default_jobs_are_functional_and_heuristics_are_independent():
+    job = make_job("short_cl1_cu2")
+    assert job["configuration"]["labeling_algorithm"] == "functional"
+    assert job["configuration"]["charging_fallback"] == "structural"
+    assert validate_job(job) == job
+    assert make_job("short_cl1_cu2", method="heuristic_overlap") == make_job(
+        "short_cl1_cu2", method="heuristic_overlap", labeling_algorithm="exact")
 
 
 def test_paper_analysis_rejects_mixed_algorithms_even_with_complete_coverage(tmp_path, monkeypatch):
     from experiments.analyse import prepare
     from experiments.results import write_pair
-    jobs = [make_job("short_cl1_cu2", labeling_algorithm="legacy"),
+    jobs = [make_job("short_cl1_cu2", labeling_algorithm="exact"),
             make_job("short_cl1_cu4", labeling_algorithm="functional")]
     monkeypatch.setattr("experiments.analyse.build_jobs", lambda: jobs)
     rows = [dict(j["configuration"], status="ok", feasible=True, schedule_valid=True, activity_timeline=[])
@@ -372,7 +450,7 @@ def test_paper_analysis_rejects_mixed_algorithms_even_with_complete_coverage(tmp
         prepare(tmp_path)
     coverage = json.loads((tmp_path / "analysis/coverage.json").read_text())
     assert coverage["missing_configurations"] == []
-    assert coverage["labeling_algorithms"] == ["functional", "legacy"]
+    assert coverage["labeling_algorithms"] == ["exact", "functional"]
     assert coverage["ready"] is False
 
 
@@ -380,7 +458,10 @@ def test_analysis_retains_functional_solver_identity():
     from experiments.analyse import as_analysis_record
     row = dict(make_job("short_cl1_cu2", labeling_algorithm="functional")["configuration"],
                batch_id="test", status="ok", activity_timeline=[])
-    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling_sample"
+    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling_structural"
+    row["solver_used"] = "exact"
+    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "polyhedral_exact_labeling"
+    row.pop("solver_used")
     row["charging_fallback"] = "stop"
     assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling"
     row["charging_fallback"] = "breakpoints"
@@ -388,12 +469,12 @@ def test_analysis_retains_functional_solver_identity():
 
 
 def test_no_energy_feasibility_is_not_a_completed_solution():
-    solver = Solver(Route((Node("o"), Node("d")), (2.,)), 100, 350, 1)
+    solver = LabelingAlgorithm(Route((Node("o"), Node("d")), (2.,)), 100, 350, 1)
     best, completed, _ = solver.solve(5)
     assert best is None and completed
 
 
 def test_time_limit_is_reported_separately_from_infeasibility():
-    solver = Solver(Route((Node("o"), Node("d")), (2.,)), 500, 350, 1)
+    solver = LabelingAlgorithm(Route((Node("o"), Node("d")), (2.,)), 500, 350, 1)
     best, completed, _ = solver.solve(0)
     assert best is None and not completed
