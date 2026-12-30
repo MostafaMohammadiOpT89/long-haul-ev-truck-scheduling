@@ -1,0 +1,27 @@
+{
+  "lower_soc_kwh": 244.05903796797594,
+  "upper_soc_kwh": 263.3371201823984,
+  "rho_hours_per_kwh": 0.002857142857142857,
+  "incoming_resources": [
+    {
+      "constant": null,
+      "affine_intercept": 23.727666529781764
+    },
+    {
+      "constant": 1.3429637811188386,
+      "affine_intercept": 0.6456522440674789
+    },
+    {
+      "constant": 1.0,
+      "affine_intercept": -3.8543477559325208
+    },
+    {
+      "constant": 2.403263781118839,
+      "affine_intercept": 1.705952244067479
+    },
+    {
+      "constant": 1.0,
+      "affine_intercept": -3.8543477559325208
+    }
+  ]
+}

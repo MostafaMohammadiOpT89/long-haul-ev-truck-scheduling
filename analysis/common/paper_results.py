@@ -1,0 +1,202 @@
+"""Validate the current paper data and match each policy to its reference."""
+import hashlib
+from functools import lru_cache
+import os
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from common.paths import ROOT, PAPER_RESULTS
+from experiments.results import read_records
+from common.route import STATION_PLACEMENT
+from main_parameter_settings import BASE_SCENARIO, SENSITIVITY_VALUES, SYNCHRONIZATION_HORIZONS_HOURS
+
+SOURCE = Path(os.environ.get("EV_TRUCK_RESULTS", PAPER_RESULTS)).resolve()
+MEMBERS = ROOT / "instances/PAPER_INSTANCE_SET_43.txt"
+OUTPUT = Path(os.environ.get("EV_TRUCK_ANALYSIS_OUTPUT", str(ROOT / "output/paper/analysis")))
+PARAMETERS = ("battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km")
+BASE = tuple(BASE_SCENARIO[name] for name in PARAMETERS)
+SENSITIVITIES = tuple(tuple(SENSITIVITY_VALUES[name]) for name in PARAMETERS)
+PARAMETER_COLUMNS = ("job_battery_cap", "job_charging_power", "job_distance_per_cs", "job_consumption")
+POLICIES = {
+    "diesel_lb": ("partial_labeling", "partial", "diesel_proxy"),
+    "partial": ("partial_labeling", "partial", "electric"),
+    "full": ("full_labeling", "full", "electric"),
+    "heuristic_overlap": ("driver_heuristic", "overlap", "electric"),
+}
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def display_path(path):
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def configurations():
+    values = [BASE]
+    for index, levels in enumerate(SENSITIVITIES):
+        for level in levels:
+            setting = list(BASE)
+            setting[index] = level
+            values.append(tuple(setting))
+    return values
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def analysis_records():
+    """Use the same result schema for the published schedules and new runs."""
+    stat = SOURCE.stat()
+    return _analysis_records(SOURCE, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=1)
+def _analysis_records(path, modified, size):
+    from experiments.analyse import as_analysis_record
+    return [as_analysis_record(row, i) for i, row in enumerate(read_records(path))]
+
+
+def detail_summary():
+    """Collect scalar fields from each run for the route comparisons."""
+    from analysis.common.schedules import ALIASES
+    rows = []
+    for record in analysis_records():
+        row = {k: v for k, v in record["result"].items() if not isinstance(v, (list, dict))}
+        for key, alias in ALIASES.items():
+            if row.get(key) is None and alias in row:
+                row[key] = row[alias]
+        for key, value in record["metrics"].items():
+            if value is not None or key not in row:
+                row[key] = value
+        row.update(record["configuration"])
+        for key in ("paper_cohort", "policy_label", "source_run", "source_file", "summary_row_index"):
+            row[key] = record[key]
+        rows.append(row)
+    frame = pd.DataFrame(rows).fillna(np.nan).infer_objects().sort_values("summary_row_index").reset_index(drop=True)
+    require(frame.summary_row_index.tolist() == list(range(len(frame))), "Invalid detail export indices")
+    return frame
+
+
+def load_summary():
+    return normalize_summary(detail_summary())
+
+
+def policy_spec(label):
+    if label in POLICIES:
+        return POLICIES[label]
+    if label == "partial_rest_sync_off":
+        return POLICIES["partial"]
+    match = re.fullmatch(r"heuristic_overlap_tsync_(\d+)min", label)
+    require(match is not None, f"Unknown policy label: {label}")
+    return POLICIES["heuristic_overlap"]
+
+
+CONFIGURATION_KEY = ["instance_id", "policy", "charging_policy", "vehicle_type", "solver_algorithm",
+                     *PARAMETERS, "rest_charge_sync", "t_sync_hours", "job_cs_service_time_h",
+                     "job_safety_buffer_frac", "synchronization_enabled"]
+
+
+def normalize_summary(raw):
+    """Check the experiment settings and assign route classes and policies."""
+    members = set(MEMBERS.read_text().splitlines())
+    require(len(members) == 43, "Expected 43 paper instances")
+    require(set(raw.instance_id) == members, "Export differs from the paper instance set")
+    require("job_station_placement" in raw and raw.job_station_placement.eq(STATION_PLACEMENT).all(),
+            "Regenerate inputs with fixed station spacing from the origin")
+    specs = raw.policy_label.map(policy_spec)
+    for label, group in raw.groupby("policy_label"):
+        match = re.fullmatch(r"heuristic_overlap_tsync_(\d+)min", label)
+        if match:
+            require(np.allclose(group.t_sync_hours * 60, int(match[1])), "Horizon label disagrees with settings")
+        if label == "partial_rest_sync_off":
+            require(group.rest_charge_sync.eq(False).all(), "Disabled-rest label has charging enabled")
+    require(raw.job_status.eq("ok").all(), "Some jobs did not finish with status ok")
+    require(raw.schedule_valid.eq(True).all(), "Unverified schedule")
+    require(raw.feasible.eq(True).all(), "Handle infeasible/missing outcomes before plotting")
+    require(~raw.timed_out.eq(True).any(), "A timed-out run needs separate treatment")
+    require(np.isfinite(raw.total_route_time_hours).all() and raw.total_route_time_hours.gt(0).all(),
+            "Missing/nonpositive route duration")
+    require(raw.job_rest_charge_sync.eq(raw.rest_charge_sync).all(), "Rest-sync metadata disagree")
+    require(raw.synchronization_enabled.eq(True).all(), "Unexpected disabled synchronization")
+    require(raw.job_cs_service_time_h.eq(0).all(), "Station service assumptions changed")
+    require(~raw.duplicated(["source_run", "job_job_id"]).any(), "Duplicate source job identifier")
+    # Compare each populated solver-specific alias with the authoritative job inputs.
+    for job, aliases in {
+        "job_battery_cap": ["battery_capacity", "battery_capacity_kWh"],
+        "job_charging_power": ["charging_power", "charging_power_kW"],
+        "job_distance_per_cs": ["distance_per_cs", "charging_station_interval_km"],
+        "job_consumption": ["consumption_rate", "energy_consumption_rate_kWh_per_km"],
+        "job_cs_service_time_h": ["cs_service_time_h"],
+        "job_t_sync_hours": ["t_sync_hours"],
+        "total_route_time_hours": ["total_time", "total_route_time_min_hours"],
+    }.items():
+        for alias in aliases:
+            mask = raw[job].notna() & raw[alias].notna()
+            require(np.allclose(raw.loc[mask, job], raw.loc[mask, alias], atol=1e-7, rtol=0),
+                    f"Conflicting metadata: {job} and {alias}")
+    frame = raw.copy()
+    for target, source in zip(PARAMETERS, PARAMETER_COLUMNS):
+        frame[target] = raw[source]
+    for index, target in enumerate(["policy", "charging_policy", "vehicle_type"]):
+        frame[target] = specs.map(lambda spec: spec[index])
+    # Policy identifies the charging restriction; preserve the actual solver too.
+    frame["solver_algorithm"] = raw.job_algorithm
+    frame["makespan_hours"] = raw.total_route_time_hours
+    frame["feasible_reported"] = raw.feasible
+    frame["schedule_valid_reported"] = raw.schedule_valid
+    frame["record_status"] = "record_available"
+    frame["result_conflict"] = False  # Duplicate/conflicting inputs rejected above.
+    require(raw.run_id.is_unique, "Duplicate run ID")
+    frame["model_run_id"] = raw.run_id
+    frame["route_class"] = raw.instance_id.str.split("_").str[0]
+    require(~frame.duplicated(CONFIGURATION_KEY).any(), "Duplicate instance/policy/configuration")
+    return frame
+
+
+def input_audit(frame):
+    """A machine-readable availability record, without inferring optimality."""
+    from analysis.common.schedules import load_details
+    details = load_details()
+    pending = [] if details else ["Event-level timelines and charging energy by stop for all policies"]
+    base_mask = np.logical_and.reduce([frame[p].eq(v) for p, v in zip(PARAMETERS, BASE)])
+    base = frame.loc[base_mask]
+    off = base[base.policy.eq("partial_labeling") & base.rest_charge_sync.eq(False)]
+    if set(off.instance_id) != set(MEMBERS.read_text().splitlines()):
+        pending.append("Matched base-case runs with rest_charge_sync=false")
+    driver = base[base.policy.eq("driver_heuristic") & base.charging_policy.eq("overlap")]
+    horizons = {"overlap": sorted(driver.t_sync_hours.dropna().unique().tolist())}
+    missing = [h for h in SYNCHRONIZATION_HORIZONS_HOURS
+               if driver[driver.t_sync_hours.eq(h)].instance_id.nunique() != len(MEMBERS.read_text().splitlines())]
+    if missing:
+        pending.append(f"Overlap heuristic missing matched routes at {missing} hours")
+    groups = ["paper_cohort", "policy_label", *PARAMETERS, "rest_charge_sync", "t_sync_hours"]
+    coverage = frame.groupby(groups, dropna=False).agg(
+        records=("instance_id", "size"), instances=("instance_id", "nunique"),
+        feasible_reported=("feasible_reported", "sum")).reset_index()
+    return dict(source=display_path(SOURCE), source_sha256=sha(SOURCE), membership_sha256=sha(MEMBERS),
+                rows=len(frame), instances=frame.instance_id.nunique(),
+                station_placement=STATION_PLACEMENT,
+                base_settings=dict(zip(PARAMETERS, BASE)), configurations=coverage.to_dict("records"),
+                heuristic_horizons_hours=sorted(frame.loc[frame.policy.eq("driver_heuristic"), "t_sync_hours"].dropna().unique().tolist()),
+                heuristic_horizons_by_policy=horizons,
+                overnight_disabled_records=int(frame.rest_charge_sync.eq(False).sum()),
+                detail_records=len(details),
+                validated_electric_schedules=sum(r["policy_label"] != "diesel_lb" for r in details.values()),
+                solver_algorithms=frame.groupby("policy_label").solver_algorithm.unique().apply(list).to_dict(),
+                job_status_counts=frame.job_status.value_counts().to_dict(),
+                timeouts_reported=int(frame.timed_out.eq(True).sum()),
+                timeout_status_missing=int(frame.timed_out.isna().sum()),
+                pending=pending,
+                limitations=[
+                             "Station-spacing scenarios need not use nested station locations.",
+                             "Only one-at-a-time settings; no battery-power interaction grid."])
