@@ -11,7 +11,7 @@ from common.hashing import input_sha256
 from main_parameter_settings import BASE_SCENARIO, DIESEL_BATTERY_KWH, LABELING_ALGORITHM
 
 METHODS = ("partial", "full", "heuristic_overlap", "diesel")
-LABELING_ALGORITHMS = ("functional", "exact")
+LABELING_ALGORITHMS = ("functional", "polyhedral")
 SCHEMA_VERSION = 3
 
 
@@ -19,7 +19,14 @@ def functional_mode(method, rest_charge_sync):
     """Return the charging rule for each functional experiment."""
     if method == "diesel":
         return None
-    return "structural" if method == "partial" and rest_charge_sync else "exact"
+    return "structural" if method == "partial" and rest_charge_sync else "polyhedral"
+
+
+def normalize_labeling_names(config):
+    """Accept stored version 3 plans and results from before the algorithm rename."""
+    for field in ("labeling_algorithm", "charging_fallback", "solver_used"):
+        if config.get(field) == "exact":
+            config[field] = "polyhedral"
 
 
 def paper_instances():
@@ -79,7 +86,13 @@ def make_job(instance, scenario=None, method="partial", families=(), *, labeling
             mode = functional_mode(method, scenario.rest_charge_sync)
             if mode is not None:
                 config["charging_fallback"] = mode
-    run_id = instance + "__" + method + "__" + digest({"configuration": config, "inputs": hashes})[:16]
+    # Keep the original version 3 encoding only for the hash. Renaming the
+    # representation must preserve the identity of the published experiments.
+    identity = dict(config)
+    for field in ("labeling_algorithm", "charging_fallback"):
+        if identity.get(field) == "polyhedral":
+            identity[field] = "exact"
+    run_id = instance + "__" + method + "__" + digest({"configuration": identity, "inputs": hashes})[:16]
     return dict(run_id=run_id, configuration=config, input_sha256=hashes, families=sorted(set(families)))
 
 
@@ -110,5 +123,6 @@ def load_plan(path):
     if not jobs or len({j["run_id"] for j in jobs}) != len(jobs):
         raise ValueError("The experiment plan is empty or contains duplicate runs")
     for job in jobs:
+        normalize_labeling_names(job["configuration"])
         validate_job(job)
     return plan

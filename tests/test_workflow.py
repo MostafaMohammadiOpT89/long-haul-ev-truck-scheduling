@@ -73,6 +73,17 @@ class WorkflowTests(unittest.TestCase):
                          {r["run_id"]: r["input_sha256"] for r in rows})
         self.assertTrue(all(not Path(p).is_absolute() and '\\' not in p for j in jobs for p in j['input_sha256']))
 
+    def test_version_3_plan_preserves_run_ids_after_algorithm_rename(self):
+        from experiments.schema import load_plan
+
+        jobs = [make_job("short_cl1_cu2", method="full"),
+                make_job("short_cl1_cu2", labeling_algorithm="polyhedral")]
+        plan = json.dumps(dict(schema_version=3, jobs=jobs)).replace('"polyhedral"', '"exact"')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.json"
+            path.write_text(plan, encoding="utf-8")
+            self.assertEqual(load_plan(path)["jobs"], jobs)
+
     def test_parameter_validation_and_hash_tampering(self):
         with self.assertRaises(ValueError):
             make_job('short_cl1_cu2', Scenario().with_changes(battery_kwh=-1))

@@ -1,8 +1,8 @@
-"""Exact set-valued labeling in seven joint resources.
+"""Polyhedral labeling with seven jointly represented resources.
 
 Driving duration and charging energy remain continuous. Each label is a convex
-set for ONE activity history, with reversible convex-combination witnesses.
-The solver supplies a lower bound; a time-limited incumbent is not called exact.
+set for one activity history. Convex combinations recover predecessor states.
+The lower bound gives an optimality gap when the search reaches its time limit.
 """
 from dataclasses import dataclass
 import heapq
@@ -228,8 +228,8 @@ class Solver:
 
         Within a leg there is no service or charging. An earlier positive
         interruption can be moved to the first binding window/leg endpoint
-        without a worse continuation; see policies/labeling/exact/README.md. The maximum
-        is piecewise affine, not one scalar chosen for the whole label.
+        without worsening the continuation. The maximum feasible driving time
+        is piecewise affine over the label.
         """
         self.child(label, self.poly(label), ("drive",), state="dull")
         unit = np.eye(7)

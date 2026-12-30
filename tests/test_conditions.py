@@ -59,7 +59,7 @@ class ConditionsTests(unittest.TestCase):
         pairs = base_pairs().set_index("instance_id").sort_index()
         np.testing.assert_allclose(pairs.minutes, 60 * (wide.full - wide.partial), atol=1e-7)
         np.testing.assert_allclose(pairs.percent, 100 * (wide.full - wide.partial) / wide.full)
-        self.assertTrue(pairs.solver_used_full.isin(["functional", "exact"]).all())
+        self.assertTrue(pairs.solver_used_full.isin(["functional", "polyhedral"]).all())
         self.assertTrue(pairs.optimality_proven_partial.eq(True).all())
         headline, sweep, driver, _ = matched_results()
         self.assertEqual(list(sweep.columns), [0., .25, .5, .75, 1., 1.25, 1.5, 2.])

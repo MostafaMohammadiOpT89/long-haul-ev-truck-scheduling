@@ -356,13 +356,13 @@ def test_default_jobs_are_functional_and_heuristics_are_independent():
     assert job["configuration"]["charging_fallback"] == "structural"
     assert validate_job(job) == job
     assert make_job("short_cl1_cu2", method="heuristic_overlap") == make_job(
-        "short_cl1_cu2", method="heuristic_overlap", labeling_algorithm="exact")
+        "short_cl1_cu2", method="heuristic_overlap", labeling_algorithm="polyhedral")
 
 
 def test_paper_analysis_rejects_mixed_algorithms_even_with_complete_coverage(tmp_path, monkeypatch):
     from experiments.analyse import prepare
     from experiments.results import write_pair
-    jobs = [make_job("short_cl1_cu2", labeling_algorithm="exact"),
+    jobs = [make_job("short_cl1_cu2", labeling_algorithm="polyhedral"),
             make_job("short_cl1_cu4", labeling_algorithm="functional")]
     monkeypatch.setattr("experiments.analyse.build_jobs", lambda: jobs)
     rows = [dict(j["configuration"], status="ok", feasible=True, schedule_valid=True, activity_timeline=[])
@@ -372,22 +372,20 @@ def test_paper_analysis_rejects_mixed_algorithms_even_with_complete_coverage(tmp
         prepare(tmp_path)
     coverage = json.loads((tmp_path / "analysis/coverage.json").read_text())
     assert coverage["missing_configurations"] == []
-    assert coverage["labeling_algorithms"] == ["exact", "functional"]
+    assert coverage["labeling_algorithms"] == ["functional", "polyhedral"]
     assert coverage["ready"] is False
 
 
-def test_analysis_retains_functional_solver_identity():
+def test_analysis_distinguishes_requested_fallback_from_algorithm_used():
     from experiments.analyse import as_analysis_record
-    row = dict(make_job("short_cl1_cu2", labeling_algorithm="functional")["configuration"],
-               batch_id="test", status="ok", activity_timeline=[])
-    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling_structural"
-    row["solver_used"] = "exact"
-    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "polyhedral_exact_labeling"
-    row.pop("solver_used")
-    row["charging_fallback"] = "stop"
+    config = make_job("short_cl1_cu2", method="full")["configuration"]
+    assert config["charging_fallback"] == "polyhedral"
+    row = dict(config, batch_id="test", status="ok", activity_timeline=[])
     assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling"
-    row["charging_fallback"] = "breakpoints"
-    assert as_analysis_record(row, 0)["configuration"]["job_algorithm"] == "functional_labeling_breakpoints"
+    row["solver_used"] = "polyhedral"
+    record = as_analysis_record(row, 0)
+    assert record["configuration"]["job_algorithm"] == "polyhedral_labeling"
+    assert record["result"]["labeling_algorithm"] == "functional"
 
 
 def test_no_energy_feasibility_is_not_a_completed_solution():

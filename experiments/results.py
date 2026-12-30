@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 
+from experiments.schema import normalize_labeling_names
 from main_parameter_settings import MIN_BREAK_HOURS, MIN_REST_HOURS, TIME_LIMITS
 
 
@@ -57,7 +58,7 @@ RESULT_ALIASES = {
 RAW_SOLVER_FIELDS = {
     "test_bed_id", "policy", "charging_policy", "activity_list", "counters",
     "methodology_diagnostic", "charging_beyond_minimum_interruption_minutes",
-    "incumbent_source", "exact_search_seconds", "warm_start_seconds", "labels_expanded",
+    "incumbent_source", "polyhedral_search_seconds", "warm_start_seconds", "labels_expanded",
     "labels_bound_pruned", "maximum_polytope_vertices",
     "convex_hull_fallbacks", "maximum_hull_fallback_points",
     "total_route_time_min_hours", "total_route_time_max_hours",
@@ -85,6 +86,10 @@ def format_result(row, machine_id=None):
     """Pack solver aliases and order one run record; safe to apply repeatedly."""
     row = clean(row)
     details = dict(row.pop("solver_details", None) or {})
+    normalize_labeling_names(row)
+    for fields in (row, details):
+        if "exact_search_seconds" in fields:
+            fields["polyhedral_search_seconds"] = fields.pop("exact_search_seconds")
     source = {**details, **row}
     for name, aliases in RESULT_ALIASES.items():
         if row.get(name) is None:

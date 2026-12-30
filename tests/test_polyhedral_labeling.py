@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from policies.labeling.exact.geometry import Polytope
-from policies.labeling.exact.solver import Solver, Label, dominates, T, DR, EB, SOC, REM, LIMITS
-from policies.labeling.exact.schedule import reconstruct
+from policies.labeling.polyhedral.geometry import Polytope
+from policies.labeling.polyhedral.solver import Solver, Label, dominates, T, DR, EB, SOC, REM, LIMITS
+from policies.labeling.polyhedral.schedule import reconstruct
 from policies.labeling.functional.network import Node, Route
 from experiments.results import validate_labeling_clocks
 
@@ -24,7 +24,7 @@ def test_conditioned_hull_preserves_recorded_precision_case():
     from scipy.optimize import linprog
     # Captured from an actual P=500 kW paper run that raised QhullError before
     # intrinsic-coordinate conditioning. Check coverage, not just "no error".
-    with np.load(Path(__file__).parent / "fixtures/exact_hull_precision_case.npz") as data:
+    with np.load(Path(__file__).parent / "fixtures/polyhedral_hull_precision_case.npz") as data:
         points, scales = data['points'], data['scales']
     poly = Polytope.from_parent(points, scales)
     poly.reduce()
@@ -42,7 +42,7 @@ def test_conditioned_hull_preserves_recorded_precision_case():
 
 
 def test_hull_failure_keeps_complete_continuous_intersection(monkeypatch):
-    import policies.labeling.exact.geometry as geometry
+    import policies.labeling.polyhedral.geometry as geometry
     from scipy.spatial import QhullError
 
     def failing_hull(*args, **kwargs):
@@ -69,7 +69,7 @@ def test_hull_failure_keeps_complete_continuous_intersection(monkeypatch):
 def test_recorded_wide_merge_failure_loses_no_point():
     from pathlib import Path
     from scipy.optimize import linprog
-    with np.load(Path(__file__).parent / 'fixtures/exact_hull_wide_merge_case.npz') as data:
+    with np.load(Path(__file__).parent / 'fixtures/polyhedral_hull_wide_merge_case.npz') as data:
         points, scales = data['points'], data['scales']
     poly = Polytope.from_parent(points, scales).reduce()
     assert poly.weights @ points == pytest.approx(poly.points)
@@ -172,7 +172,7 @@ def test_agrees_with_independent_exhaustive_whole_route_lp(driving, capacity, po
     assert final[T] == pytest.approx(oracle, abs=1e-7)
 
 
-def test_exact_charging_retains_interior_choices(monkeypatch):
+def test_polyhedral_charging_retains_interior_choices(monkeypatch):
     import json
     from pathlib import Path
     from policies.labeling.functional.resources import ResourceFunction
@@ -206,13 +206,13 @@ def test_time_limit_returns_a_bound_without_claiming_completion():
     assert 6 <= bound <= 6.75
 
 
-def test_exact_plan_has_its_own_identity():
+def test_polyhedral_plan_has_its_own_identity():
     from experiments.schema import make_job, validate_job
-    exact = make_job("short_cl1_cu2", labeling_algorithm="exact")
+    polyhedral = make_job("short_cl1_cu2", labeling_algorithm="polyhedral")
     functional = make_job("short_cl1_cu2", labeling_algorithm="functional")
-    assert exact["run_id"] != functional["run_id"]
-    assert "charging_fallback" not in exact["configuration"]
-    assert validate_job(exact) == exact
+    assert polyhedral["run_id"] != functional["run_id"]
+    assert "charging_fallback" not in polyhedral["configuration"]
+    assert validate_job(polyhedral) == polyhedral
 
 
 def test_certificate_keeps_a_real_sub_tolerance_gap():
@@ -224,7 +224,7 @@ def test_certificate_keeps_a_real_sub_tolerance_gap():
 
 
 @pytest.mark.parametrize("policy,expected", [("partial", 6.75), ("full", 6 + 268.2 / 350)])
-def test_exact_full_policy_and_extended_break(policy, expected):
+def test_polyhedral_full_policy_and_extended_break(policy, expected):
     solver = Solver(Route((Node("o"), Node("s", True), Node("d")), (3., 3.)),
                     500., 350., 1.49, policy=policy)
     best, vertex, complete, _, _ = solver.solve(10.)
@@ -236,13 +236,13 @@ def test_exact_full_policy_and_extended_break(policy, expected):
         assert all(e['departure_soc_min_kWh'] == pytest.approx(500.) for e in timeline if e['type'] == 'charge')
 
 
-def test_analysis_preserves_exact_solver_and_certificate():
+def test_analysis_preserves_polyhedral_solver_and_certificate():
     from experiments.schema import make_job
     from experiments.analyse import as_analysis_record
-    row = dict(make_job("short_cl1_cu2", labeling_algorithm="exact")["configuration"],
+    row = dict(make_job("short_cl1_cu2", labeling_algorithm="polyhedral")["configuration"],
                batch_id="test", status="ok", activity_timeline=[], optimality_proven=True, best_bound_hours=32.)
     record = as_analysis_record(row, 0)
-    assert record['configuration']['job_algorithm'] == 'polyhedral_exact_labeling'
+    assert record['configuration']['job_algorithm'] == 'polyhedral_labeling'
     assert record['result']['optimality_proven'] is True
 
 

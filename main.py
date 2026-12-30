@@ -17,7 +17,8 @@ def main():
     parser.add_argument("--instance", default=INSTANCE)
     parser.add_argument("--method", choices=METHODS, default=METHOD,
                         help="Use partial or full charging for EV labeling. Both allow passing a station.")
-    parser.add_argument("--labeling-algorithm", choices=LABELING_ALGORITHMS, default=LABELING_ALGORITHM)
+    parser.add_argument("--labeling-algorithm", choices=LABELING_ALGORITHMS, default=LABELING_ALGORITHM,
+                        help="Label representation (default: %(default)s). The paper uses functional labeling.")
     parser.add_argument("--battery", type=float, default=SCENARIO.battery_kwh)
     parser.add_argument("--power", type=float, default=SCENARIO.charging_power_kw)
     parser.add_argument("--spacing", type=float, default=SCENARIO.station_spacing_km)

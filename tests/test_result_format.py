@@ -83,6 +83,19 @@ class ResultFormatTests(unittest.TestCase):
             self.assertEqual(rows[0]["machine_id"], "worker-a")
             self.assertEqual(rows[0]["solver_details"]["total_time"], 32.)
 
+    def test_old_solver_names_are_distinct_from_exactness(self):
+        old = self.sample(labeling_algorithm="functional", solver_used="exact",
+                          charging_fallback="exact", solution_class="exact", optimality_proven=True,
+                          solver_details={"exact_search_seconds": 1.5})
+        row = format_result(old)
+        self.assertEqual(row["labeling_algorithm"], "functional")
+        self.assertEqual(row["solver_used"], "polyhedral")
+        self.assertEqual(row["charging_fallback"], "polyhedral")
+        self.assertEqual(row["solver_details"]["polyhedral_search_seconds"], 1.5)
+        self.assertEqual(row["solution_class"], "exact")
+        self.assertTrue(row["optimality_proven"])
+        self.assertEqual(format_result(row), row)
+
     def test_validation_report_is_not_treated_as_a_solver_record(self):
         with tempfile.TemporaryDirectory() as directory:
             stem = Path(directory) / "validation"

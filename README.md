@@ -57,10 +57,23 @@ python validate_results.py output/executions/example
 Choose `partial`, `full`, `diesel` or `heuristic_overlap` with `--method`.
 Use `--no-rest-charge-sync` to disable charging during daily rests for the
 electric labeling policies. The heuristic accepts `--t-sync` in hours.
-See [shared settings](main_parameter_settings.py), [station placement](common/route.py),
-[functional labeling](policies/labeling/functional/labeling_algorithm.py),
-[exact labeling](policies/labeling/exact/solver.py) and
-[the driver heuristic](policies/heuristics/driver.py).
+
+[Functional labeling](policies/labeling/functional/labeling_algorithm.py)
+is the default. It represents resource values as functions of battery
+energy and is exact for all 473 partial-charging runs with daily-rest
+charging enabled in this study.
+
+[Polyhedral labeling](policies/labeling/polyhedral/solver.py) keeps feasible
+combinations of the resources together in a polytope. Five of the 43 runs
+with daily-rest charging disabled switched to this representation. To
+select it directly, use `--labeling-algorithm polyhedral`.
+
+In the results, `labeling_algorithm` records the requested algorithm,
+`solver_used` records which one produced the schedule, and
+`optimality_proven` records whether the search certified optimality.
+
+See [shared settings](main_parameter_settings.py), [station placement](common/route.py)
+and [the driver heuristic](policies/heuristics/driver.py).
 
 To rerun the entire experiment, choose a fresh batch name.
 
@@ -84,7 +97,6 @@ python -m pytest -q
 ```
 
 The first command checks the station-section bounds for the 473 partial
-charging runs with daily-rest charging enabled. Five runs with daily-rest
-charging disabled required the exact fallback. The tests check input hashes,
+charging runs with daily-rest charging enabled. The tests check input hashes,
 schedules, both labeling algorithms, the heuristic, the numerical summaries
 and figure generation.

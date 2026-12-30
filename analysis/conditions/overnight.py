@@ -24,14 +24,14 @@ def paired_results(base=None):
     pairs = base[[*columns, 'route_class', 'diesel_hours']].merge(
         disabled[columns], on='instance_id', suffixes=('_enabled', '_disabled'), validate='one_to_one')
     # Both sides use partial charging. A rest-disabled run may require the
-    # continuous exact algorithm. Keep the actual solver names in the export.
+    # polyhedral labeling algorithm. Keep the actual solver names in the export.
     enabled = raw[raw.model_run_id.isin(base.model_run_id)]
     require(set(enabled.labeling_algorithm) == set(disabled.labeling_algorithm)
             and enabled.labeling_algorithm.nunique() == 1, 'Different labeling settings')
     for group in (enabled, disabled):
         require(group.schedule_valid_reported.eq(True).all(), 'Unverified overnight schedule')
         fallback = group[group.charging_fallback_used.eq(True)]
-        require(fallback.solver_used.eq('exact').all() and fallback.optimality_proven.eq(True).all(),
+        require(fallback.solver_used.eq('polyhedral').all() and fallback.optimality_proven.eq(True).all(),
                 'Unverified fallback during overnight comparison')
     require(pairs.job_cs_service_time_h_enabled.eq(pairs.job_cs_service_time_h_disabled).all(), 'Station-service settings differ')
     for mode in ['enabled', 'disabled']:
@@ -39,7 +39,7 @@ def paired_results(base=None):
         pairs['penalty_pct_' + mode] = 100 * (pairs['makespan_hours_' + mode] / pairs.diesel_hours - 1)
     pairs['additional_minutes_without_overnight'] = 60 * (pairs.makespan_hours_disabled - pairs.makespan_hours_enabled)
     pairs['increase_pct_of_enabled'] = 100 * (pairs.makespan_hours_disabled / pairs.makespan_hours_enabled - 1)
-    require(pairs.additional_minutes_without_overnight.ge(-1e-6).all(), 'Disabling overnight charging improves the exact-policy result')
+    require(pairs.additional_minutes_without_overnight.ge(-1e-6).all(), 'Disabling overnight charging reduces the route duration')
     return pairs
 
 

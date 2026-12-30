@@ -86,7 +86,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instances", nargs="+", help="Default: all 43 paper instances")
     parser.add_argument("--families", nargs="+", choices=FAMILIES, default=list(FAMILIES))
-    parser.add_argument("--labeling-algorithm", choices=LABELING_ALGORITHMS, default=LABELING_ALGORITHM)
+    parser.add_argument("--labeling-algorithm", choices=LABELING_ALGORITHMS, default=LABELING_ALGORITHM,
+                        help="Label representation (default: %(default)s). The paper uses functional labeling.")
     parser.add_argument("--output", type=Path, default=Path("experiments/plans/paper.json"))
     args = parser.parse_args()
     jobs = build_jobs(args.instances, args.families, args.labeling_algorithm)

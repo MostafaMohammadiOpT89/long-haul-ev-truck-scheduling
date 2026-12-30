@@ -1,4 +1,4 @@
-"""Public exact solver, with a validated functional warm start."""
+"""Run polyhedral labeling with an optional warm start from functional labeling."""
 import time
 
 from common.route import load_stops
@@ -36,7 +36,7 @@ def run_labeling_one(instance_name, instance_path, consumption, distance_per_cs,
     remaining = None if time_limit_seconds is None else max(0., time_limit_seconds - (time.perf_counter() - started))
     best, vertex, completed, lower, search_seconds = solver.solve(remaining,
                              incumbent["total_route_time_hours"] if incumbent else None)
-    result = dict(instance_id=instance_name, labeling_algorithm="exact", charging_policy=charging_policy,
+    result = dict(instance_id=instance_name, labeling_algorithm="polyhedral", charging_policy=charging_policy,
                   battery_capacity_kWh=battery_cap, charging_power_kW=charging_power,
                   charging_station_interval_km=distance_per_cs, energy_consumption_rate_kWh_per_km=consumption,
                   rest_charge_sync=rest_charge_sync, cs_service_time_h=0., synchronization_enabled=True,
@@ -65,7 +65,7 @@ def run_labeling_one(instance_name, instance_path, consumption, distance_per_cs,
                       reason_if_infeasible="no_feasible_path", total_route_time_hours=None, best_bound_hours=None)
     else:
         result.update(feasible=None, total_route_time_hours=None, solution_class="no_incumbent")
-    result.setdefault("solver_details", {}).update(exact_search_seconds=search_seconds, warm_start_seconds=warm_seconds,
+    result.setdefault("solver_details", {}).update(polyhedral_search_seconds=search_seconds, warm_start_seconds=warm_seconds,
         labels_expanded=solver.expanded, labels_bound_pruned=solver.bound_pruned, maximum_polytope_vertices=solver.max_vertices,
         **solver.geometry_statistics)
     if result.get("feasible"):

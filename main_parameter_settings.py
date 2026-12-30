@@ -73,4 +73,4 @@ SYNCHRONIZATION_HORIZONS_HOURS = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
 DIESEL_BATTERY_KWH = 100_000_000.0
 
 # Algorithm selection
-LABELING_ALGORITHM = "functional"  # Use "exact" for the separate continuous labeling algorithm.
+LABELING_ALGORITHM = "functional"  # Optional alternative representation: "polyhedral".

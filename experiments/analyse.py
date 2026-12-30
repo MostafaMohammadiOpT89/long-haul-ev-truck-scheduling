@@ -20,14 +20,10 @@ def as_analysis_record(row, index):
     method = row["method"]
     heuristic = method.startswith("heuristic")
     policy = method.removeprefix("heuristic_") if heuristic else None
-    algorithm = "driver_heuristic" if heuristic else ("full_from_partial_labeling" if method == "full" else "partial_labeling")
-    if not heuristic and row.get("labeling_algorithm") == "functional":
-        mode = row.get("charging_fallback", "stop")
-        algorithm = "functional_labeling" if mode == "stop" else f"functional_labeling_{mode}"
-        if row.get("solver_used") == "exact":
-            algorithm = "polyhedral_exact_labeling"
-    elif not heuristic and row.get("labeling_algorithm") == "exact":
-        algorithm = "polyhedral_exact_labeling"
+    # The configured fallback may never run. Attribute each schedule to
+    # the algorithm that produced it, keeping the requested mode separately.
+    used = row.get("solver_used") or row.get("labeling_algorithm")
+    algorithm = "driver_heuristic" if heuristic else f"{used}_labeling"
     base = all(row[k] == BASE_SCENARIO[k] for k in ("battery_kwh", "charging_power_kw", "station_spacing_km", "consumption_kwh_per_km"))
     label = "diesel_lb" if method == "diesel" else method
     if not row["rest_charge_sync"]:
@@ -81,7 +77,7 @@ def prepare(source):
                     duplicate_configurations=[list(k) for k, n in observed.items() if n > 1],
                     unexpected_configurations=[list(k) for k in observed.keys() - expected])
     # The paper suite uses two policies for unsupported intervals, fixed by
-    # experiment. Standalone exact runs do not use a fallback.
+    # experiment. Direct polyhedral runs do not use a fallback.
     modes_valid = all(
         r.get("charging_fallback") == functional_mode(r["method"], r["rest_charge_sync"]) for r in functional)
     placement_valid = placements == [STATION_PLACEMENT]

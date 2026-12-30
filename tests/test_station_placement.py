@@ -92,7 +92,7 @@ def test_overview_and_exact_checks_use_the_same_locations(tiny_route, monkeypatc
 
 
 @pytest.mark.parametrize("method,algorithm", [
-    ("partial", "functional"), ("partial", "exact"), ("full", "functional"),
+    ("partial", "functional"), ("partial", "polyhedral"), ("full", "functional"),
     ("heuristic_overlap", "functional"), ("diesel", "functional"),
 ])
 def test_one_prepared_route_per_job(tiny_route, method, algorithm):
