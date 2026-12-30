@@ -1,0 +1,213 @@
+\section{Proofs}\label{app:functional-proofs}
+
+Write $[z]_+=\max\{0,z\}$.
+
+\begin{proof}[Proof of Proposition~\ref{prop:virtual_driving}]
+Let $\ell=T_k^{\tnext}$ and
+$g(S)=\min_{r\in\RH}\{t_r-T_k^r(S)\}$. By \eqref{eq:delta_functional},
+$0\le\delta(S)=\min\{\ell,g(S)\}\le\Delta\le\ell$. Hence
+\[
+ \omega(S)=[\Delta-g(S)]_+=\Delta-\delta(S).
+\]
+By additivity of the driving REF,
+$\hat f^a\circ f^{\mathrm{drive}}_\Delta
+=f^{\mathrm{drive}}_{\omega(S)}\circ f^a\circ f^{\mathrm{drive}}_{\delta(S)}$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:functional_structure}]
+Translations and domain restrictions preserve \eqref{eq:functional_representation}.
+So do finite maxima, since
+\[
+ \max_i\max\{a_i,b_i+\rho S\}
+ =\max\bigl\{\max_i a_i,\max_i b_i+\rho S\bigr\}.
+\]
+Starts, drives and visits are translations. Each modified interruption
+assigns the maximum in \eqref{eq:omega} to the reset resources and adds
+constants to the others. Induction completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:charging_segments}]
+Consider either pair $\{\ddr,\eer\}$ or $\{\ddb,\eeb\}$.
+Without a reset, both functions remain affine. After the last reset,
+only translations occur, so $T^r(S)=\omega(S+c)+c_r$ for both resources
+with the same $c$. By Proposition~\ref{prop:functional_structure}, each
+pair therefore contributes at most one distinct interior breakpoint.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:slope_invariant}]
+Initially $\beta^{\ddr}=\beta^{\ddb}=0\le\beta^{\eeb}\le\beta^{\eer}$.
+Translations preserve slopes. Assume the claimed inequalities hold
+before an interruption. On each affine subinterval, \eqref{eq:omega} gives
+$0\le w=\omega'(S)\le\max_{r\in\RH}\beta^r=\beta^{\eer}$.
+In the order $(\ddr,\ddb,\eer,\eeb)$, the new slopes are
+$(\beta^{\ddr},w,\beta^{\eer},w)$ after a break and $(w,w,w,w)$ after
+a daily rest. Both vectors satisfy the inequalities.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:affine_charging}]
+Fix $y$ and put $z=y-h/\rho$. By \eqref{eq:mf-out}, admissible arrivals
+lie in $I\cap(-\infty,z]$ for $y<B$ and in $I$ for $y=B$.
+For $x<z$, Table~\ref{tab:ref_charging} gives
+\[
+ \partial_x T_{\mathrm{out}}^r=
+ \begin{cases}
+  \beta^r & r\in\RD,\\
+  \beta^r-\rho & r\in\mathcal R_E^{\mathrm{nr}},\\
+  0 & \text{otherwise}.
+ \end{cases}
+\]
+If $\max_{d\in\RD}\beta^d=\rho$, \eqref{eq:mf-compat} makes all derivatives
+nonnegative. Otherwise they are nonpositive. This proves \eqref{eq:mf-choice}
+for $y<B$. For $y=B$, all resources are nondecreasing above $z$ since
+$\tau=0$ there. By continuity, $\underline{x}$ still minimizes in the first
+case, and $\max\{\underline{x},\min\{\overline{x},z\}\}$ minimizes in the second.
+
+On each affine branch of positive length, let $\lambda=dx^*/dy\in\{0,1\}$.
+The outgoing slopes in $y$ satisfy
+\[
+ \beta_{\mathrm{out}}^{\mathrm{time}}=\rho,\qquad
+ \beta_{\mathrm{out}}^d=\lambda\beta^d=0,\qquad
+ \beta_{\mathrm{out}}^e=\lambda\beta^e+(1-\lambda)\rho
+ \quad(d\in\RD,\ e\in\mathcal R_E^{\mathrm{nr}}).
+\]
+The ordering $\beta^{\eeb}\le\beta^{\eer}$ is preserved, since resetting
+$\eer$ also resets $\eeb$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:functional-dominance}]
+At any common position, write $c^r$ for the regulatory resources at a
+fixed energy. At the start of the last $\sigma$ hours of driving,
+\begin{equation}
+ 0\le c^r-\sigma\le t_r \qquad (r\in\RH).
+ \label{eq:appendix-prefix}
+\end{equation}
+Indeed, driving increases $c^r$ and $\sigma$ equally. An interruption sets
+$\sigma$ and each reset resource to $\omega$, and the placement tests
+enforce the remaining bounds. Positive service and charging reset
+$\sigma$ at a feasible position.
+
+Fix $s\in\Sset_C$ and $\hat s=\max\{s,\loS_A\}\in\Sset_A$.
+Evaluating $A$ at $\hat s$ and $C$ at $s$, \eqref{eq:ev-dom} gives
+\[
+ 0\le c_A^r-\sigma_A\le c_A^r-\sigma_C
+ \le c_C^r-\sigma_C\le t_r \qquad (r\in\RH).
+\]
+Thus $\sigma_C$ driving hours before the common position both prefixes
+are feasible. Since $\hat s\ge s$, $A$ can reproduce the remaining
+drives, interruptions and services of $C$.
+At each station, given $x_A\ge x_C$ and the same overlap $h$, choose
+\[
+ y_A=\max\{y_C,\min\{B,x_A+h/\rho\}\}
+ \quad\Longrightarrow\quad
+ \tau(x_A,y_A;h)\le\tau(x_C,y_C;h).
+\]
+Hence $y_A\ge y_C$ and the resource inequalities persist by induction.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:charging-coverage}]
+By Proposition~\ref{prop:slope_invariant}, failure of \eqref{eq:mf-compat}
+requires $h=0$, $\beta^{\ddr}=\rho$ and $\beta^{\eeb}=0$.
+Since $\ddr$ is constant on departure from the preceding station, its
+positive slope requires a daily rest in section $g$. This rest resets
+all four clocks identically, so the unequal slopes require a subsequent break.
+
+Fix $x\in I$. After the last rest, let $D,V$ denote driving and service
+times and $m\ge1$ the number of breaks. By \eqref{eq:station-gap},
+$D\le D_g\le t_{\ddb}$ and $D+V\le D_g+V_g\le t_{\eeb}$.
+Replace these breaks by one at the station. Earlier service is feasible.
+In the order $(\mathrm{time},\ddr,\ddb,\eer,\eeb,\soc)$, this gives
+\[
+ (T,D,b,D+V+m\tbr,e,x)
+ \longmapsto
+ (T-(m-1)\tbr,D,0,D+V+\tbr,0,x).
+\]
+The station break is feasible since $D+V+\tbr\le D+V+m\tbr\le t_{\eer}$.
+
+From the label after the rest, each remaining leg admits direct driving.
+Hence $\delta(S)=T^{\tnext}$ implies $\Delta=T^{\tnext}$ by
+\eqref{eq:delta_functional}. At the station $\omega=0$, and a zero drive
+reaches the dull state if needed. Proposition~\ref{prop:functional-dominance}
+preserves this continuation under pruning.
+
+With break overlap, only $\eer$ remains in \eqref{eq:mf-compat}, which holds
+by Proposition~\ref{prop:slope_invariant}. For any original departure $y$
+and preserved arrival $x'\ge x$, the choice
+$y'=\max\{y,\min\{B,x'+\tbr/\rho\}\}$ gives
+$\tau(x',y';\tbr)\le\tau(x,y;0)$. Proposition~\ref{prop:affine_charging}
+preserves this improvement for each $x$, including separately retained endpoints.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:functional-exact}]
+\emph{Interruption placement.}
+From a feasible position, consider the next $\delta$ hours of driving
+up to the first binding limit or the next node. If any interruptions
+occur on this stretch, replace them by one at its end, before service
+or charging. Choose a daily rest if the stretch contained one, and a
+break otherwise. Direct driving is feasible by \eqref{eq:delta1}.
+Energy is unchanged. The replacement resets the same clocks at the
+endpoint and adds no more time, so all resource inequalities are preserved.
+An interruption immediately after charging can instead overlap it,
+since $\max\{h,\rho q\}\le h+\rho q$ and the same clocks are reset.
+A zero drive permits an interruption immediately after service.
+
+By \eqref{eq:appendix-prefix} and \eqref{eq:omega}, the maximum feasible
+initial drive within the last $\sigma$ driving hours is
+\[
+ \min\bigl\{\sigma,\min_{r\in\RH}(t_r-c^r+\sigma)\bigr\}
+ =\sigma-\omega\ge0.
+\]
+Thus the modified REF places the interruption exactly $\omega$ hours
+before the common position. By \eqref{eq:delta_functional}, $\Delta\ge\delta(S)$
+for every $S$, so each required position is reached or passed.
+Iteration, allowing $\Delta=0$, covers further interruptions before the
+visit, which enforces the resource windows.
+
+\emph{Charging and dominance.}
+At the first station, arrival energy is fixed. By \eqref{eq:mf-out}
+and Table~\ref{tab:ref_charging}, every departure interval of positive
+length has time slope $\rho$, zero driving slopes and
+$\beta^{\eeb}\le\beta^{\eer}$. The proof of Proposition~\ref{prop:affine_charging}
+shows that charging preserves these properties. Between stations the time
+slope is unchanged and Proposition~\ref{prop:slope_invariant} applies.
+Propositions~\ref{prop:affine_charging} and~\ref{prop:charging-coverage}
+cover compatible and incompatible intervals, respectively.
+Boundary overlaps are retained separately. By induction over stations
+and Proposition~\ref{prop:functional-dominance}, some optimal continuation
+survives whenever a feasible schedule exists.
+
+\emph{Termination and optimality.}
+Each cycle contains an interruption. There are at most
+$\lfloor T^{\mathrm{horizon}}/\tbr\rfloor$ interruptions per path and
+finitely many successors per label. Hence the search terminates.
+Let $R_k$ be the remaining driving and service time. For every completion
+of $L_k$ with duration $T$,
+\[
+ T\ge \min_{S\in\Sset_k}T_k^{\mathrm{time}}(S)+R_k
+   =T_k^{\mathrm{time}}(\loS_k)+R_k.
+\]
+Traceback attains equality at the destination. A better schedule would
+require a queued label with a smaller bound, contradicting the selection
+rule. Exhaustion without a destination implies infeasibility.
+\end{proof}
+
+\paragraph{Sufficient parameter check}
+Stations lie at consecutive multiples of $d_{\rm CS}$ from the origin.
+Thus \eqref{eq:station-gap-parameters} implies \eqref{eq:station-gap} since
+\[
+ D_g=d_{\rm CS}/v\le t_{\ddb},\qquad
+ D_g+V_g\le d_{\rm CS}/v+V_{\max}\le t_{\eeb}.
+\]
+
+\begin{proposition}[Preservation of a common breakpoint]\label{prop:breakpoint_preservation}
+Suppose all four regulatory resources have the form $c_r+\rho\max\{0,S-S^{\mathrm{bp}}\}$ with the same interior breakpoint $S^{\mathrm{bp}}$. If a driver limit determines the common increment, an immediately following modified break or rest preserves this breakpoint, provided it remains inside the surviving energy interval.
+\end{proposition}
+\begin{proof}
+Let $g(S)=\rho[S-S^{\mathrm{bp}}]_+$ and
+$m=\min_{r\in\RH}(t_r-c_r)$. Since a driver limit determines
+$\Delta$, \eqref{eq:delta_functional} gives $\Delta=[m]_+$.
+Hence
+\[
+ \omega(S)=[g(S)+\Delta-m]_+=g(S)+[-m]_+.
+\]
+All four updated clocks therefore retain the breakpoint of $g$ on the surviving interval.
+\end{proof}
